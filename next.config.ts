@@ -7,6 +7,11 @@ const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
 
 const nextConfig: NextConfig = {
+  // Public URLs keep their trailing slash; src/proxy.ts handles it. Never use `trailingSlash: true`: it would also affect /admin and /api.
+  skipTrailingSlashRedirect: true,
+  async rewrites() {
+    return [{ source: '/media/:path*', destination: '/api/media/file/:path*' }]
+  },
   images: {
     localPatterns: [
       {

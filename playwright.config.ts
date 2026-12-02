@@ -42,6 +42,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev',
     reuseExistingServer: false,
-    url: 'http://localhost:3000',
+    // `/` answers 404 while the test database has no root book, so wait on an URL that always answers 200.
+    url: 'http://localhost:3000/api/users/me',
   },
 })

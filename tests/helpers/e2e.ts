@@ -56,3 +56,29 @@ export async function loginAs(page: Page, email: string, password: string): Prom
   await page.waitForURL(/\/admin\/?$/)
   await expect(page.locator('nav.nav__wrap a[href^="/admin/collections/"]').first()).toBeVisible()
 }
+
+/** Seeds the pages used by the routing tests and uploads two images with awkward filenames. */
+export async function seedRoutingFixtures(): Promise<{ thaiFilename: string; symbolFilename: string }> {
+  const payload = await getTestPayload()
+  await resetDb(payload)
+
+  const all: ('th' | 'en' | 'cn')[] = ['th', 'en', 'cn']
+  const main = await createBook(payload, 'main', { isRoot: true })
+  const cool = await createBook(payload, 'coolyag')
+  await payload.create({ collection: 'slide-pages', data: { book: main.id, slug: 'promotion', locales: all } })
+  await payload.create({ collection: 'review-pages', data: { book: main.id, slug: 'reviews', locales: all } })
+  await payload.create({ collection: 'position-pages', data: { book: cool.id, slug: 'armpits', locales: all } })
+  await payload.create({
+    collection: 'form-pages',
+    data: { book: cool.id, slug: 'evaluation-form', locales: ['th'], formActionUrl: 'https://example.com/form' },
+  })
+
+  const names = ['02_หัตถการยอดฮิต-TH-030426.webp', 'Pro-Fill&Firm [Th] card.webp']
+  const stored: string[] = []
+  for (const [index, name] of names.entries()) {
+    const data = await makeImage({ width: 600, height: 800, format: 'webp', seed: index + 1 })
+    const media = await uploadImage(payload, name, data, 'image/webp')
+    stored.push(media.filename ?? '')
+  }
+  return { thaiFilename: stored[0], symbolFilename: stored[1] }
+}
