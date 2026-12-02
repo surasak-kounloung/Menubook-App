@@ -1,4 +1,3 @@
-// @vitest-environment node
 import fs from 'fs'
 import path from 'path'
 import type { Payload } from 'payload'
@@ -56,6 +55,14 @@ describe('media library', () => {
     const doc = await uploadImage(payload, name, await makeImage({ width: 1200, height: 1920, format: 'webp' }), 'image/webp')
     expect(fs.existsSync(path.join(dir(), doc.filename!))).toBe(true)
     expect(pickImage(doc, 'thumb')?.url.startsWith('/media/')).toBe(true)
+  })
+  it.each([[300, 200], [650, 400], [2400, 3840]])('gives each size its own file for a %ix%i upload', async (width, height) => {
+    const doc = await uploadImage(payload, 'sizes.jpg', await makeImage({ width, height, format: 'jpeg' }), 'image/jpeg')
+    const names = [doc.sizes?.slide?.filename, doc.sizes?.thumb?.filename, doc.sizes?.card?.filename]
+    expect(names.every((n) => typeof n === 'string' && n.length > 0)).toBe(true)
+    expect(new Set(names).size).toBe(3)
+    for (const n of names) expect(fs.existsSync(path.join(dir(), n!))).toBe(true)
+    expect(doc.sizes?.slide?.filename).toMatch(/-slide\.webp$/)
   })
   it('rejects a gif', async () => {
     await expect(uploadImage(payload, 'anim.gif', await makeImage({ width: 100, height: 100, format: 'gif' }), 'image/gif')).rejects.toThrow()

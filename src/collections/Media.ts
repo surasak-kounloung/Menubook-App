@@ -6,6 +6,10 @@ import { hashedFilename } from '@/lib/hashedFilename'
 
 const webp = (quality: number) => ({ format: 'webp' as const, options: { quality } })
 
+// One file per size: <stored original base name>-<size name>.<extension>
+const sizeFilename = ({ originalName, sizeName, extension }: { originalName: string; sizeName: string; extension: string }) =>
+  `${originalName}-${sizeName}.${extension}`
+
 export const Media: CollectionConfig = {
   slug: 'media',
   labels: { singular: 'รูปภาพ', plural: 'รูปภาพ' },
@@ -37,9 +41,9 @@ export const Media: CollectionConfig = {
     mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
     adminThumbnail: 'thumb',
     imageSizes: [
-      { name: 'slide', width: 1200, withoutEnlargement: true, formatOptions: webp(90) },
-      { name: 'thumb', width: 600, withoutEnlargement: true, formatOptions: webp(80) },
-      { name: 'card', width: 700, withoutEnlargement: true, formatOptions: webp(80) },
+      { name: 'slide', generateImageName: sizeFilename, width: 1200, withoutEnlargement: true, formatOptions: webp(90) },
+      { name: 'thumb', generateImageName: sizeFilename, width: 600, withoutEnlargement: true, formatOptions: webp(80) },
+      { name: 'card', generateImageName: sizeFilename, width: 700, withoutEnlargement: true, formatOptions: webp(80) },
     ],
   },
 }
