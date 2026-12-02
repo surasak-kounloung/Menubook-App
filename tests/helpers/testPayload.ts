@@ -1,0 +1,48 @@
+import { mkdir, readdir, rm } from 'node:fs/promises'
+import path from 'node:path'
+import { getPayload, type Payload } from 'payload'
+
+import config from '@/payload.config'
+
+function assertTestDatabase(): void {
+  if (!/\/menubook_test$/.test(process.env.DATABASE_URL ?? '')) {
+    throw new Error('Refusing to run: DATABASE_URL must point to the menubook_test database')
+  }
+}
+
+export async function getTestPayload(): Promise<Payload> {
+  assertTestDatabase()
+  return getPayload({ config })
+}
+
+/**
+ * Deletes every document: content collections (reverse config order), then media,
+ * then users. `payload-*` collections are skipped. MEDIA_DIR is emptied.
+ */
+export async function resetDb(payload: Payload): Promise<void> {
+  assertTestDatabase()
+
+  const slugs = payload.config.collections
+    .map((collection) => collection.slug as string)
+    .filter((slug) => !slug.startsWith('payload-'))
+  const content = slugs.filter((slug) => slug !== 'media' && slug !== 'users').reverse()
+  const order = [...content, ...slugs.filter((s) => s === 'media'), ...slugs.filter((s) => s === 'users')]
+
+  for (const slug of order) {
+    await payload.delete({
+      collection: slug as never,
+      where: { id: { exists: true } },
+      context: { skipDeleteGuards: true },
+      overrideAccess: true,
+    })
+  }
+
+  const mediaDir = process.env.MEDIA_DIR
+  if (mediaDir) {
+    const dir = path.resolve(mediaDir)
+    await mkdir(dir, { recursive: true })
+    for (const entry of await readdir(dir)) {
+      await rm(path.join(dir, entry), { recursive: true, force: true })
+    }
+  }
+}
