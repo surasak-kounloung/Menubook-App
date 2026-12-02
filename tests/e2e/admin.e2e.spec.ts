@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 import { loginAs, seedAdminFixtures } from '../helpers/e2e'
 
@@ -9,24 +9,26 @@ test.describe('Back office presentation', () => {
     fixtures = await seedAdminFixtures()
   })
 
+  // Whole menu items, selected by href (collection or global links), never by substring of the sidebar text.
+  const menuItems = (page: Page) =>
+    page.locator('nav.nav__wrap a[href^="/admin/collections/"], nav.nav__wrap a[href^="/admin/globals/"]').allInnerTexts()
+  const groupHeadings = (page: Page) => page.locator('nav.nav__wrap button').allInnerTexts()
+  const trimmed = (items: string[]) => items.map((item) => item.trim())
+
+  // Payload lists a group's collections before its globals, so users come before site settings.
+  const adminMenu = ['สมุดเมนู', 'หน้าสไลด์', 'หน้ารีวิว', 'รีวิว', 'หมวดรีวิว', 'หน้าตำแหน่ง', 'หน้าแบบฟอร์ม', 'รูปภาพ', 'ผู้ใช้', 'ตั้งค่าเว็บไซต์']
+
   test('admin sees the Thai menu in the specified order', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
-    const nav = page.locator('nav.nav__wrap')
-    await expect(nav).toContainText('เนื้อหา')
-    // Payload lists a group's collections before its globals, so users come before site settings.
-    const labels = ['สมุดเมนู', 'หน้าสไลด์', 'หน้ารีวิว', 'รีวิว', 'หมวดรีวิว', 'หน้าตำแหน่ง', 'หน้าแบบฟอร์ม', 'รูปภาพ', 'ผู้ใช้', 'ตั้งค่าเว็บไซต์']
-    const text = await nav.innerText()
-    const positions = labels.map((l) => text.indexOf(l))
-    expect(positions.every((p) => p >= 0)).toBe(true)
-    expect([...positions].sort((a, b) => a - b)).toEqual(positions)
+    await expect(page.locator('nav.nav__wrap')).toContainText('เนื้อหา')
+    expect(trimmed(await groupHeadings(page))).toEqual(['เนื้อหา', 'คลังรูป', 'ระบบ'])
+    expect(trimmed(await menuItems(page))).toEqual(adminMenu)
   })
 
   test('editor does not see users or site settings', async ({ page }) => {
     await loginAs(page, fixtures.editorEmail, fixtures.password)
-    const nav = page.locator('nav.nav__wrap')
-    await expect(nav).toContainText('สมุดเมนู')
-    await expect(nav).not.toContainText('ผู้ใช้')
-    await expect(nav).not.toContainText('ตั้งค่าเว็บไซต์')
+    await expect(page.locator('nav.nav__wrap')).toContainText('สมุดเมนู')
+    expect(trimmed(await menuItems(page))).toEqual(adminMenu.filter((item) => item !== 'ผู้ใช้' && item !== 'ตั้งค่าเว็บไซต์'))
   })
 
   test('slide rows show a thumbnail, the filename and the hidden state', async ({ page }) => {
