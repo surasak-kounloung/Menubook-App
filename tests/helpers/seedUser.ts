@@ -1,5 +1,7 @@
 import { getPayload } from 'payload'
 import config from '../../src/payload.config.js'
+import type { User } from '../../src/payload-types'
+import { omitsDefaults } from './createData'
 
 export const testUser = {
   email: 'dev@payloadcms.com',
@@ -26,7 +28,7 @@ export async function seedTestUser(): Promise<void> {
   // Create fresh test user
   await payload.create({
     collection: 'users',
-    data: testUser,
+    data: omitsDefaults<User>(testUser), // role is assigned by the first-user hook
   })
 }
 
