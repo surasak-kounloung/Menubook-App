@@ -7,8 +7,10 @@ import { en } from '@payloadcms/translations/languages/en'
 import { th } from '@payloadcms/translations/languages/th'
 import sharp from 'sharp'
 
+import { Books } from './collections/Books'
 import { Users } from './collections/Users'
 import { Media } from './collections/Media'
+import { SiteSettings } from './globals/SiteSettings'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -20,7 +22,8 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media],
+  collections: [Books, Media, Users],
+  globals: [SiteSettings],
   localization: {
     locales: [
       { code: 'th', label: 'ไทย' },
