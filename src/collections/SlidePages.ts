@@ -1,0 +1,43 @@
+import type { CollectionConfig, NumberField } from 'payload'
+
+import { isStaff } from '@/access/roles'
+import { linkField } from '@/fields/link'
+import { pageFields } from '@/fields/page'
+import { uniquePageSlug } from '@/hooks/uniquePageSlug'
+
+const box = (name: string, label: string): NumberField => ({
+  name,
+  type: 'number',
+  required: true,
+  min: 0,
+  label,
+  admin: { description: 'วัดบนรูปกว้าง 1200px' },
+})
+
+export const SlidePages: CollectionConfig = {
+  slug: 'slide-pages',
+  labels: { singular: 'หน้าสไลด์', plural: 'หน้าสไลด์' },
+  admin: { useAsTitle: 'slug', group: 'เนื้อหา' },
+  versions: { maxPerDoc: 20 },
+  access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff, readVersions: isStaff },
+  hooks: { beforeValidate: [uniquePageSlug('top-level')] },
+  fields: [
+    ...pageFields(),
+    {
+      name: 'slides',
+      type: 'array',
+      localized: true,
+      label: 'สไลด์',
+      fields: [
+        { name: 'image', type: 'upload', relationTo: 'media', label: 'รูป' },
+        { name: 'visible', type: 'checkbox', defaultValue: true, label: 'แสดง' },
+        {
+          name: 'hotspots',
+          type: 'array',
+          label: 'ลิงก์บนรูป',
+          fields: [linkField(), box('x', 'ซ้าย (px)'), box('y', 'บน (px)'), box('width', 'กว้าง (px)'), box('height', 'สูง (px)')],
+        },
+      ],
+    },
+  ],
+}

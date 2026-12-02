@@ -8,6 +8,9 @@ import { th } from '@payloadcms/translations/languages/th'
 import sharp from 'sharp'
 
 import { Books } from './collections/Books'
+import { SlidePages } from './collections/SlidePages'
+import { PositionPages } from './collections/PositionPages'
+import { FormPages } from './collections/FormPages'
 import { Users } from './collections/Users'
 import { Media } from './collections/Media'
 import { SiteSettings } from './globals/SiteSettings'
@@ -22,7 +25,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Books, Media, Users],
+  collections: [Books, SlidePages, PositionPages, FormPages, Media, Users],
   globals: [SiteSettings],
   localization: {
     locales: [

@@ -1,0 +1,77 @@
+import type { Payload } from 'payload'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+
+import type { Book } from '@/payload-types'
+
+import { makeImage, uploadImage } from '../helpers/images'
+import { createBook, getTestPayload, resetDb } from '../helpers/testPayload'
+
+let payload: Payload
+let main: Book
+let cool: Book
+
+let n = 0
+const img = async () => uploadImage(payload, 'slide.webp', await makeImage({ width: 1200, height: 1920, format: 'webp', seed: ++n }), 'image/webp')
+
+describe('slide, position and form pages', () => {
+  beforeAll(async () => {
+    payload = await getTestPayload()
+  })
+
+  beforeEach(async () => {
+    await resetDb(payload)
+    main = await createBook(payload, 'main', { isRoot: true })
+    cool = await createBook(payload, 'coolyag')
+  })
+
+  it('keeps slides separate per language and shows new slides by default', async () => {
+    const a = await img(); const b = await img(); const c = await img()
+    const page = await payload.create({ collection: 'slide-pages', locale: 'th', data: { book: main.id, slug: 'promotion', slides: [{ image: a.id }, { image: b.id }, { image: c.id }] } })
+    await payload.update({ collection: 'slide-pages', id: page.id, locale: 'en', data: { slides: [{ image: a.id, visible: false }] } })
+    const th = await payload.findByID({ collection: 'slide-pages', id: page.id, locale: 'th' })
+    const en = await payload.findByID({ collection: 'slide-pages', id: page.id, locale: 'en' })
+    expect(th.slides).toHaveLength(3)
+    expect(th.slides![0].visible).toBe(true)
+    expect(en.slides).toHaveLength(1)
+    expect(en.slides![0].visible).toBe(false)
+    expect(th.locales).toEqual(['th', 'en', 'cn'])
+  })
+  it('links a hotspot to a position page', async () => {
+    const pos = await payload.create({ collection: 'position-pages', data: { book: cool.id, slug: 'armpits' } })
+    const a = await img()
+    const page = await payload.create({ collection: 'slide-pages', data: { book: cool.id, slug: 'knowledge', slides: [{ image: a.id, hotspots: [{ link: { type: 'internal', page: { relationTo: 'position-pages', value: pos.id } }, x: 102, y: 180, width: 282, height: 282 }] }] } })
+    const read = await payload.findByID({ collection: 'slide-pages', id: page.id, depth: 1 })
+    const spot = read.slides![0].hotspots![0]
+    expect((spot.link.page as { value: { slug: string } }).value.slug).toBe('armpits')
+    expect([spot.x, spot.y, spot.width, spot.height]).toEqual([102, 180, 282, 282])
+  })
+  it('rejects a duplicate top-level slug in the same book across collections', async () => {
+    await payload.create({ collection: 'slide-pages', data: { book: cool.id, slug: 'promotion' } })
+    await expect(payload.create({ collection: 'slide-pages', data: { book: cool.id, slug: 'promotion' } })).rejects.toThrow()
+    await expect(payload.create({ collection: 'form-pages', data: { book: cool.id, slug: 'promotion', formActionUrl: 'https://docs.google.com/forms/x' } })).rejects.toThrow()
+  })
+  it('allows the same slug in another book and in the position space', async () => {
+    await payload.create({ collection: 'slide-pages', data: { book: cool.id, slug: 'promotion' } })
+    await payload.create({ collection: 'slide-pages', data: { book: main.id, slug: 'promotion' } })
+    await payload.create({ collection: 'position-pages', data: { book: cool.id, slug: 'promotion' } })
+    await expect(payload.create({ collection: 'position-pages', data: { book: cool.id, slug: 'promotion' } })).rejects.toThrow()
+  })
+  it.each(['en', 'cn', 'position', 'Promo', 'a b'])('rejects the page slug %s', async (slug) => {
+    await expect(payload.create({ collection: 'slide-pages', data: { book: cool.id, slug } })).rejects.toThrow()
+  })
+  it('rejects a root page slug that equals a book slug, and a book slug that equals a root page slug', async () => {
+    await expect(payload.create({ collection: 'slide-pages', data: { book: main.id, slug: 'coolyag' } })).rejects.toThrow()
+    await payload.create({ collection: 'slide-pages', data: { book: main.id, slug: 'picolaser' } })
+    await expect(createBook(payload, 'picolaser')).rejects.toThrow()
+  })
+  it('stores a form page with text and select fields', async () => {
+    const form = await payload.create({ collection: 'form-pages', locale: 'th', data: { book: cool.id, slug: 'evaluation-form', locales: ['th'], heading: 'แบบประเมิน', formActionUrl: 'https://docs.google.com/forms/u/0/d/e/x/formResponse', fields: [{ label: 'HN:', entryName: 'entry.657383325', type: 'text' }, { label: 'พนักงานด้านหน้า', entryName: 'entry.1891674279', type: 'select', options: [{ value: '1' }, { value: '2' }] }] } })
+    expect(form.locales).toEqual(['th'])
+    expect(form.fields![1].options).toHaveLength(2)
+  })
+  it('keeps a version history for slide pages', async () => {
+    const page = await payload.create({ collection: 'slide-pages', data: { book: cool.id, slug: 'promotion' } })
+    await payload.update({ collection: 'slide-pages', id: page.id, data: { slug: 'promo' } })
+    expect((await payload.findVersions({ collection: 'slide-pages', where: { parent: { equals: page.id } } })).totalDocs).toBeGreaterThanOrEqual(2)
+  })
+})

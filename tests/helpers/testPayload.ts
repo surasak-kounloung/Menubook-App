@@ -4,7 +4,7 @@ import { getPayload, type Payload } from 'payload'
 
 import type { Role } from '@/access/roles'
 import config from '@/payload.config'
-import type { User } from '@/payload-types'
+import type { Book, User } from '@/payload-types'
 
 function assertTestDatabase(): void {
   if (!/\/menubook_test$/.test(process.env.DATABASE_URL ?? '')) {
@@ -74,6 +74,24 @@ export async function createUser(payload: Payload, role: Role, email?: string): 
     collection: 'users',
     id: user.id,
     data: { role },
+    overrideAccess: true,
+  })
+}
+
+/** Creates a book whose name is derived from its slug. */
+export async function createBook(
+  payload: Payload,
+  slug: string,
+  opts: { isRoot?: boolean; homeLayout?: 'main' | 'coolyag' | 'picolaser' } = {},
+): Promise<Book> {
+  return payload.create({
+    collection: 'books',
+    data: {
+      name: slug,
+      slug,
+      isRoot: opts.isRoot ?? false,
+      homeLayout: opts.homeLayout ?? (opts.isRoot ? 'main' : 'coolyag'),
+    },
     overrideAccess: true,
   })
 }

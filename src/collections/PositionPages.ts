@@ -1,0 +1,14 @@
+import type { CollectionConfig } from 'payload'
+
+import { isStaff } from '@/access/roles'
+import { pageFields } from '@/fields/page'
+import { uniquePageSlug } from '@/hooks/uniquePageSlug'
+
+export const PositionPages: CollectionConfig = {
+  slug: 'position-pages',
+  labels: { singular: 'หน้าตำแหน่ง', plural: 'หน้าตำแหน่ง' },
+  admin: { useAsTitle: 'slug', group: 'เนื้อหา' },
+  access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
+  hooks: { beforeValidate: [uniquePageSlug('position')] },
+  fields: [...pageFields(), { name: 'image', type: 'upload', relationTo: 'media', localized: true, label: 'รูป' }],
+}

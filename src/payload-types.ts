@@ -68,6 +68,9 @@ export interface Config {
   blocks: {};
   collections: {
     books: Book;
+    'slide-pages': SlidePage;
+    'position-pages': PositionPage;
+    'form-pages': FormPage;
     media: Media;
     users: User;
     'payload-kv': PayloadKv;
@@ -78,6 +81,9 @@ export interface Config {
   collectionsJoins: {};
   collectionsSelect: {
     books: BooksSelect<false> | BooksSelect<true>;
+    'slide-pages': SlidePagesSelect<false> | SlidePagesSelect<true>;
+    'position-pages': PositionPagesSelect<false> | PositionPagesSelect<true>;
+    'form-pages': FormPagesSelect<false> | FormPagesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -138,10 +144,23 @@ export interface Book {
         label?: string | null;
         link?: {
           type?: ('internal' | 'external') | null;
-          page?: {
-            relationTo: 'books';
-            value: number | Book;
-          } | null;
+          page?:
+            | ({
+                relationTo: 'books';
+                value: number | Book;
+              } | null)
+            | ({
+                relationTo: 'slide-pages';
+                value: number | SlidePage;
+              } | null)
+            | ({
+                relationTo: 'position-pages';
+                value: number | PositionPage;
+              } | null)
+            | ({
+                relationTo: 'form-pages';
+                value: number | FormPage;
+              } | null);
           url?: string | null;
           newTab?: boolean | null;
         };
@@ -163,10 +182,23 @@ export interface Book {
           labelAccent?: string | null;
           link?: {
             type?: ('internal' | 'external') | null;
-            page?: {
-              relationTo: 'books';
-              value: number | Book;
-            } | null;
+            page?:
+              | ({
+                  relationTo: 'books';
+                  value: number | Book;
+                } | null)
+              | ({
+                  relationTo: 'slide-pages';
+                  value: number | SlidePage;
+                } | null)
+              | ({
+                  relationTo: 'position-pages';
+                  value: number | PositionPage;
+                } | null)
+              | ({
+                  relationTo: 'form-pages';
+                  value: number | FormPage;
+                } | null);
             url?: string | null;
             newTab?: boolean | null;
           };
@@ -178,6 +210,72 @@ export interface Book {
     title?: string | null;
     description?: string | null;
   };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slide-pages".
+ */
+export interface SlidePage {
+  id: number;
+  book: number | Book;
+  slug: string;
+  locales: ('th' | 'en' | 'cn')[];
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+  };
+  slides?:
+    | {
+        image?: (number | null) | Media;
+        visible?: boolean | null;
+        hotspots?:
+          | {
+              link?: {
+                type?: ('internal' | 'external') | null;
+                page?:
+                  | ({
+                      relationTo: 'books';
+                      value: number | Book;
+                    } | null)
+                  | ({
+                      relationTo: 'slide-pages';
+                      value: number | SlidePage;
+                    } | null)
+                  | ({
+                      relationTo: 'position-pages';
+                      value: number | PositionPage;
+                    } | null)
+                  | ({
+                      relationTo: 'form-pages';
+                      value: number | FormPage;
+                    } | null);
+                url?: string | null;
+                newTab?: boolean | null;
+              };
+              /**
+               * วัดบนรูปกว้าง 1200px
+               */
+              x: number;
+              /**
+               * วัดบนรูปกว้าง 1200px
+               */
+              y: number;
+              /**
+               * วัดบนรูปกว้าง 1200px
+               */
+              width: number;
+              /**
+               * วัดบนรูปกว้าง 1200px
+               */
+              height: number;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -225,6 +323,58 @@ export interface Media {
       filename?: string | null;
     };
   };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "position-pages".
+ */
+export interface PositionPage {
+  id: number;
+  book: number | Book;
+  slug: string;
+  locales: ('th' | 'en' | 'cn')[];
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+  };
+  image?: (number | null) | Media;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "form-pages".
+ */
+export interface FormPage {
+  id: number;
+  book: number | Book;
+  slug: string;
+  locales: ('th' | 'en' | 'cn')[];
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+  };
+  heading?: string | null;
+  formActionUrl: string;
+  fields?:
+    | {
+        label?: string | null;
+        entryName?: string | null;
+        type?: ('text' | 'select') | null;
+        options?:
+          | {
+              value: string;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  submitLabel?: string | null;
+  successMessage?: string | null;
+  errorMessage?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -281,6 +431,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'books';
         value: number | Book;
+      } | null)
+    | ({
+        relationTo: 'slide-pages';
+        value: number | SlidePage;
+      } | null)
+    | ({
+        relationTo: 'position-pages';
+        value: number | PositionPage;
+      } | null)
+    | ({
+        relationTo: 'form-pages';
+        value: number | FormPage;
       } | null)
     | ({
         relationTo: 'media';
@@ -388,6 +550,101 @@ export interface BooksSelect<T extends boolean = true> {
         title?: T;
         description?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slide-pages_select".
+ */
+export interface SlidePagesSelect<T extends boolean = true> {
+  book?: T;
+  slug?: T;
+  locales?: T;
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
+  slides?:
+    | T
+    | {
+        image?: T;
+        visible?: T;
+        hotspots?:
+          | T
+          | {
+              link?:
+                | T
+                | {
+                    type?: T;
+                    page?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              x?: T;
+              y?: T;
+              width?: T;
+              height?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "position-pages_select".
+ */
+export interface PositionPagesSelect<T extends boolean = true> {
+  book?: T;
+  slug?: T;
+  locales?: T;
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
+  image?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "form-pages_select".
+ */
+export interface FormPagesSelect<T extends boolean = true> {
+  book?: T;
+  slug?: T;
+  locales?: T;
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
+  heading?: T;
+  formActionUrl?: T;
+  fields?:
+    | T
+    | {
+        label?: T;
+        entryName?: T;
+        type?: T;
+        options?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  submitLabel?: T;
+  successMessage?: T;
+  errorMessage?: T;
   updatedAt?: T;
   createdAt?: T;
 }
