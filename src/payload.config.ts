@@ -44,6 +44,7 @@ export default buildConfig({
       connectionString: process.env.DATABASE_URL || '',
     },
   }),
+  upload: { limits: { fileSize: 20 * 1024 * 1024 } },
   sharp,
   plugins: [],
 })
