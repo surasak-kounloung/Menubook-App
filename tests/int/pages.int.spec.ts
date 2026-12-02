@@ -5,6 +5,7 @@ import type { Book, SlidePage } from '@/payload-types'
 
 import { makeImage, uploadImage } from '../helpers/images'
 import { omitsDefaults } from '../helpers/createData'
+import { expectSlugError } from '../helpers/expectSlugError'
 import { createBook, getTestPayload, resetDb } from '../helpers/testPayload'
 
 let payload: Payload
@@ -75,5 +76,44 @@ describe('slide, position and form pages', () => {
     const page = await payload.create({ collection: 'slide-pages', data: { locales: ALL, book: cool.id, slug: 'promotion' } })
     await payload.update({ collection: 'slide-pages', id: page.id, data: { slug: 'promo' } })
     expect((await payload.findVersions({ collection: 'slide-pages', where: { parent: { equals: page.id } } })).totalDocs).toBeGreaterThanOrEqual(2)
+  })
+
+  describe('slug rule messages', () => {
+    it('names the page type that a top-level slug clashes with', async () => {
+      await payload.create({ collection: 'slide-pages', data: { locales: ALL, book: cool.id, slug: 'promotion' } })
+      await expectSlugError(
+        payload.create({ collection: 'form-pages', data: { locales: ALL, book: cool.id, slug: 'promotion', formActionUrl: 'https://docs.google.com/forms/x' } }),
+        'ซ้ำกับหน้าสไลด์ที่มีอยู่แล้วในสมุดนี้ (พื้นที่ระดับบน)',
+      )
+    })
+    it('names the position space when a position slug is duplicated', async () => {
+      await payload.create({ collection: 'position-pages', data: { locales: ALL, book: cool.id, slug: 'armpits' } })
+      await expectSlugError(
+        payload.create({ collection: 'position-pages', data: { locales: ALL, book: cool.id, slug: 'armpits' } }),
+        'ซ้ำกับหน้าตำแหน่งที่มีอยู่แล้วในสมุดนี้ (พื้นที่ตำแหน่ง)',
+      )
+    })
+    it('rejects a root page that takes another book slug', async () => {
+      await expectSlugError(
+        payload.create({ collection: 'slide-pages', data: { locales: ALL, book: main.id, slug: 'coolyag' } }),
+        'ซ้ำกับ slug ของสมุดเมนูอื่น',
+      )
+    })
+    it('rejects a book that takes a root page slug', async () => {
+      await payload.create({ collection: 'slide-pages', data: { locales: ALL, book: main.id, slug: 'picolaser' } })
+      await expectSlugError(createBook(payload, 'picolaser'), 'ซ้ำกับหน้าสไลด์ของสมุดหลัก')
+    })
+    it('rejects a reserved route slug on a root page but allows it in another book', async () => {
+      await expectSlugError(
+        payload.create({ collection: 'slide-pages', data: { locales: ALL, book: main.id, slug: 'admin' } }),
+        'ถูกระบบสงวนไว้',
+      )
+      await payload.create({ collection: 'form-pages', data: { locales: ALL, book: cool.id, slug: 'admin', formActionUrl: 'https://docs.google.com/forms/x' } })
+    })
+    it('lets a root page share the root book slug and keeps the root book editable', async () => {
+      await payload.create({ collection: 'slide-pages', data: { locales: ALL, book: main.id, slug: 'main' } })
+      const updated = await payload.update({ collection: 'books', id: main.id, data: { name: 'หลัก 2' } })
+      expect(updated.name).toBe('หลัก 2')
+    })
   })
 })

@@ -1,5 +1,7 @@
 import { ValidationError, type CollectionBeforeValidateHook, type CollectionSlug, type Payload, type PayloadRequest } from 'payload'
 
+import { RESERVED_BOOK_SLUGS } from '@/lib/urls'
+
 /** Collections whose pages live at `/{book}/{slug}/` and so share one slug space per book. */
 export const TOP_LEVEL_PAGE_COLLECTIONS: CollectionSlug[] = ['slide-pages', 'form-pages']
 
@@ -66,6 +68,9 @@ export function uniquePageSlug(space: 'top-level' | 'position'): CollectionBefor
     if (space === 'top-level') {
       const root = await rootBook(payload, req)
       if (root && root.id === bookId) {
+        if ((RESERVED_BOOK_SLUGS as readonly string[]).includes(slug)) {
+          throw slugError(`slug "${slug}" ถูกระบบสงวนไว้ เพราะหน้าของสมุดหลักไม่มี prefix ใน URL จึงชนกับเส้นทางของระบบ`)
+        }
         const { totalDocs } = await payload.count({
           collection: 'books',
           req,
@@ -81,8 +86,10 @@ export function uniquePageSlug(space: 'top-level' | 'position'): CollectionBefor
   }
 }
 
-/** For Books: a book slug may not equal the slug of a top-level page of the root book. */
+/** For Books: a non-root book slug may not equal the slug of a top-level page of the root book. */
 export const bookSlugNotRootPage: CollectionBeforeValidateHook = async ({ data, originalDoc, req }) => {
+  // The root book has no URL prefix, so its own slug never acts as a book prefix.
+  if ((data?.isRoot ?? originalDoc?.isRoot) === true) return data
   const slug: string | undefined = data?.slug ?? originalDoc?.slug
   if (!slug) return data
   const { payload } = req
