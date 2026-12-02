@@ -1,3 +1,6 @@
+import { writeFile } from 'node:fs/promises'
+import path from 'node:path'
+
 import { test, expect, type APIRequestContext } from '@playwright/test'
 
 import { seedRoutingFixtures } from '../helpers/e2e'
@@ -49,20 +52,32 @@ test('admin and API keep their URLs', async ({ request }) => {
   expect(me.status()).toBe(200)
   expect(await me.json()).toHaveProperty('user', null)
 })
+const IMMUTABLE = 'public, max-age=31536000, immutable'
 test('uploaded images are served under /media/ including odd filenames', async ({ request }) => {
-  for (const name of [files.thaiFilename, files.symbolFilename]) {
+  const thumb = files.thaiFilename.replace(/\.webp$/, '-thumb.webp')
+  for (const name of [files.thaiFilename, files.symbolFilename, thumb]) {
     const res = await get(request, '/media/' + encodeURIComponent(name))
     expect(res.status()).toBe(200)
     expect(res.headers()['content-type']).toContain('image/webp')
+    expect(res.headers()['cache-control']).toBe(IMMUTABLE)
+    // The handler sets Content-Length; the dev server may re-send the body chunked and drop it.
+    const length = res.headers()['content-length']
+    if (length !== undefined) expect(Number(length)).toBe((await res.body()).length)
   }
 })
 test('the media URL cannot reach files outside the media folder', async ({ request }) => {
-  // Payload answers 403 for a literal "../" and 404 when the decoded path has no such media document.
-  for (const url of ['/media/..%2F.env', '/media/%2e%2e/%2e%2e/package.json']) {
+  for (const url of ['/media/..%2F.env', '/media/%2e%2e/%2e%2e/package.json', '/media/missing.webp']) {
     const res = await get(request, url)
-    expect([400, 403, 404]).toContain(res.status())
+    expect([400, 404]).toContain(res.status())
   }
-  // Payload answers 500 (not 404) for a public file name that is not on disk; it must never be a 200.
-  const missing = await get(request, '/media/missing.webp')
-  expect(missing.status()).toBeGreaterThanOrEqual(400)
+})
+test('a missing image answers exactly 404', async ({ request }) => {
+  expect((await get(request, '/media/missing.webp')).status()).toBe(404)
+})
+test('a file with a disallowed extension is not served', async ({ request }) => {
+  await writeFile(path.join(path.resolve(process.env.MEDIA_DIR ?? 'media'), 'note.txt'), 'secret')
+  expect((await get(request, '/media/note.txt')).status()).toBe(404)
+})
+test('a media URL with two segments answers 404', async ({ request }) => {
+  expect((await get(request, '/media/a/b.webp')).status()).toBe(404)
 })

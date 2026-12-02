@@ -1,9 +1,9 @@
-import path from 'path'
 import type { CollectionConfig } from 'payload'
 
 import { anyone, isStaff } from '@/access/roles'
 import { mediaInUseGuard } from '@/hooks/deleteGuards'
 import { hashedFilename } from '@/lib/hashedFilename'
+import { mediaDir } from '@/lib/mediaDir'
 
 const webp = (quality: number) => ({ format: 'webp' as const, options: { quality } })
 
@@ -39,7 +39,7 @@ export const Media: CollectionConfig = {
     },
   ],
   upload: {
-    staticDir: process.env.MEDIA_DIR ? path.resolve(process.env.MEDIA_DIR) : path.resolve(process.cwd(), 'media'),
+    staticDir: mediaDir(),
     mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
     adminThumbnail: 'thumb',
     imageSizes: [
