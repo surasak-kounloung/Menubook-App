@@ -1,5 +1,6 @@
 import { ValidationError, type CollectionBeforeValidateHook, type CollectionSlug, type Payload, type PayloadRequest } from 'payload'
 
+import { toId } from '@/lib/ids'
 import { RESERVED_BOOK_SLUGS } from '@/lib/urls'
 
 /** Collections whose pages live at `/{book}/{slug}/` and so share one slug space per book. */
@@ -10,13 +11,6 @@ const COLLECTION_LABELS: Record<string, string> = {
   'review-pages': 'หน้ารีวิว',
   'form-pages': 'หน้าแบบฟอร์ม',
   'position-pages': 'หน้าตำแหน่ง',
-}
-
-type Id = number | string
-
-const toId = (value: unknown): Id | undefined => {
-  if (value && typeof value === 'object' && 'id' in value) return (value as { id: Id }).id
-  return (value as Id | null | undefined) ?? undefined
 }
 
 function slugError(message: string): ValidationError {

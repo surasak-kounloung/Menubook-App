@@ -2,6 +2,7 @@ import path from 'path'
 import type { CollectionConfig } from 'payload'
 
 import { anyone, isStaff } from '@/access/roles'
+import { mediaInUseGuard } from '@/hooks/deleteGuards'
 import { hashedFilename } from '@/lib/hashedFilename'
 
 const webp = (quality: number) => ({ format: 'webp' as const, options: { quality } })
@@ -21,6 +22,7 @@ export const Media: CollectionConfig = {
     delete: isStaff,
   },
   hooks: {
+    beforeDelete: [mediaInUseGuard],
     beforeOperation: [
       ({ operation, req }) => {
         if ((operation === 'create' || operation === 'update') && req.file) {

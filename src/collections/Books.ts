@@ -2,6 +2,7 @@ import { ValidationError, type CollectionConfig } from 'payload'
 
 import { isStaff } from '@/access/roles'
 import { linkField } from '@/fields/link'
+import { bookInUseGuard } from '@/hooks/deleteGuards'
 import { bookSlugNotRootPage } from '@/hooks/uniquePageSlug'
 import { RESERVED_BOOK_SLUGS, SLUG_PATTERN } from '@/lib/urls'
 
@@ -17,7 +18,7 @@ export const Books: CollectionConfig = {
     delete: isStaff,
     readVersions: isStaff,
   },
-  hooks: { beforeValidate: [bookSlugNotRootPage] },
+  hooks: { beforeValidate: [bookSlugNotRootPage], beforeDelete: [bookInUseGuard] },
   fields: [
     { name: 'name', type: 'text', required: true, label: 'ชื่อสมุด' },
     {

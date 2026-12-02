@@ -1,14 +1,9 @@
 import { ValidationError, type CollectionBeforeValidateHook, type CollectionConfig } from 'payload'
 
 import { isStaff } from '@/access/roles'
+import { categoryInUseGuard } from '@/hooks/deleteGuards'
+import { toId } from '@/lib/ids'
 import { SLUG_PATTERN } from '@/lib/urls'
-
-type Id = number | string
-
-const toId = (value: unknown): Id | undefined => {
-  if (value && typeof value === 'object' && 'id' in value) return (value as { id: Id }).id
-  return (value as Id | null | undefined) ?? undefined
-}
 
 /** A category code identifies the category inside its book, so it may not repeat there. */
 const uniqueCodeInBook: CollectionBeforeValidateHook = async ({ data, originalDoc, req, operation }) => {
@@ -37,7 +32,7 @@ export const ReviewCategories: CollectionConfig = {
   labels: { singular: 'หมวดรีวิว', plural: 'หมวดรีวิว' },
   admin: { useAsTitle: 'label', group: 'เนื้อหา' },
   access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
-  hooks: { beforeValidate: [uniqueCodeInBook] },
+  hooks: { beforeValidate: [uniqueCodeInBook], beforeDelete: [categoryInUseGuard] },
   fields: [
     { name: 'book', type: 'relationship', relationTo: 'books', required: true, index: true, label: 'สมุด' },
     {
