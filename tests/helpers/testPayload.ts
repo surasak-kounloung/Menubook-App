@@ -2,7 +2,9 @@ import { mkdir, readdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { getPayload, type Payload } from 'payload'
 
+import type { Role } from '@/access/roles'
 import config from '@/payload.config'
+import type { User } from '@/payload-types'
 
 function assertTestDatabase(): void {
   if (!/\/menubook_test$/.test(process.env.DATABASE_URL ?? '')) {
@@ -45,4 +47,33 @@ export async function resetDb(payload: Payload): Promise<void> {
       await rm(path.join(dir, entry), { recursive: true, force: true })
     }
   }
+}
+
+export const TEST_PASSWORD = 'Test-pass-1234'
+
+let userCounter = 0
+
+/**
+ * Creates a user with exactly the requested role, even as the first user in the
+ * database (the first-user hook would otherwise promote it to admin).
+ */
+export async function createUser(payload: Payload, role: Role, email?: string): Promise<User> {
+  userCounter += 1
+  const user = await payload.create({
+    collection: 'users',
+    data: {
+      email: email ?? `${role}-${userCounter}@test.local`,
+      password: TEST_PASSWORD,
+      name: `Test ${role} ${userCounter}`,
+      role,
+    },
+    overrideAccess: true,
+  })
+  if (user.role === role) return user
+  return payload.update({
+    collection: 'users',
+    id: user.id,
+    data: { role },
+    overrideAccess: true,
+  })
 }

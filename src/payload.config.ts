@@ -3,6 +3,8 @@ import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
 import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
+import { en } from '@payloadcms/translations/languages/en'
+import { th } from '@payloadcms/translations/languages/th'
 import sharp from 'sharp'
 
 import { Users } from './collections/Users'
@@ -19,6 +21,19 @@ export default buildConfig({
     },
   },
   collections: [Users, Media],
+  localization: {
+    locales: [
+      { code: 'th', label: 'ไทย' },
+      { code: 'en', label: 'English' },
+      { code: 'cn', label: '中文' },
+    ],
+    defaultLocale: 'th',
+    fallback: true,
+  },
+  i18n: {
+    supportedLanguages: { th, en },
+    fallbackLanguage: 'th',
+  },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

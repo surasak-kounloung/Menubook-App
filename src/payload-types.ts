@@ -86,10 +86,10 @@ export interface Config {
   db: {
     defaultIDType: number;
   };
-  fallbackLocale: null;
+  fallbackLocale: ('false' | 'none' | 'null') | false | null | ('th' | 'en' | 'cn') | ('th' | 'en' | 'cn')[];
   globals: {};
   globalsSelect: {};
-  locale: null;
+  locale: 'th' | 'en' | 'cn';
   widgets: {
     collections: CollectionsWidget;
   };
@@ -123,6 +123,8 @@ export interface UserAuthOperations {
  */
 export interface User {
   id: number;
+  name: string;
+  role: 'admin' | 'editor';
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -241,6 +243,8 @@ export interface PayloadMigration {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  name?: T;
+  role?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;

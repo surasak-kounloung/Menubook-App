@@ -28,7 +28,7 @@ test.describe('Admin Panel', () => {
   test('can navigate to list view', async () => {
     await page.goto('http://localhost:3000/admin/collections/users')
     await expect(page).toHaveURL('http://localhost:3000/admin/collections/users')
-    const listViewArtifact = page.locator('h1', { hasText: 'Users' }).first()
+    const listViewArtifact = page.locator('h1', { hasText: 'ผู้ใช้' }).first()
     await expect(listViewArtifact).toBeVisible()
   })
 
