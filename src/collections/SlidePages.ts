@@ -28,6 +28,7 @@ export const SlidePages: CollectionConfig = {
       type: 'array',
       localized: true,
       label: 'สไลด์',
+      admin: { initCollapsed: true, components: { RowLabel: '/components/admin/SlideRowLabel#SlideRowLabel' } },
       fields: [
         { name: 'image', type: 'upload', relationTo: 'media', label: 'รูป' },
         { name: 'visible', type: 'checkbox', defaultValue: true, label: 'แสดง' },
