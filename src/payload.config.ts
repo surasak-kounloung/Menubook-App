@@ -9,6 +9,9 @@ import sharp from 'sharp'
 
 import { Books } from './collections/Books'
 import { SlidePages } from './collections/SlidePages'
+import { ReviewPages } from './collections/ReviewPages'
+import { Reviews } from './collections/Reviews'
+import { ReviewCategories } from './collections/ReviewCategories'
 import { PositionPages } from './collections/PositionPages'
 import { FormPages } from './collections/FormPages'
 import { Users } from './collections/Users'
@@ -25,7 +28,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Books, SlidePages, PositionPages, FormPages, Media, Users],
+  collections: [Books, SlidePages, ReviewPages, Reviews, ReviewCategories, PositionPages, FormPages, Media, Users],
   globals: [SiteSettings],
   localization: {
     locales: [

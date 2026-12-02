@@ -1,8 +1,8 @@
 import { ValidationError } from 'payload'
 import { expect } from 'vitest'
 
-/** Expects the promise to reject with a ValidationError on the field `slug` whose message matches. */
-export async function expectSlugError(promise: Promise<unknown>, message: string | RegExp): Promise<void> {
+/** Expects the promise to reject with a ValidationError on the single field `field` whose message matches. */
+export async function expectFieldError(promise: Promise<unknown>, field: string, message: string | RegExp): Promise<void> {
   const error = await promise.then(
     () => undefined,
     (e: unknown) => e,
@@ -10,7 +10,10 @@ export async function expectSlugError(promise: Promise<unknown>, message: string
   expect(error, 'expected the promise to reject').toBeDefined()
   expect(error).toBeInstanceOf(ValidationError)
   const errors = (error as ValidationError).data.errors as { path: string; message: string }[]
-  expect(errors.map((e) => e.path)).toEqual(['slug'])
+  expect(errors.map((e) => e.path)).toEqual([field])
   if (typeof message === 'string') expect(errors[0].message).toContain(message)
   else expect(errors[0].message).toMatch(message)
 }
+
+/** Expects the promise to reject with a ValidationError on the field `slug` whose message matches. */
+export const expectSlugError = (promise: Promise<unknown>, message: string | RegExp): Promise<void> => expectFieldError(promise, 'slug', message)

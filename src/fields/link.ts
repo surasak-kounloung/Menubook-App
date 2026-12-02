@@ -1,7 +1,7 @@
 import type { CollectionSlug, Field } from 'payload'
 
 /** Collections a link can point to. Later tasks add the page collections here. */
-export const PAGE_COLLECTIONS: CollectionSlug[] = ['books', 'slide-pages', 'position-pages', 'form-pages']
+export const PAGE_COLLECTIONS: CollectionSlug[] = ['books', 'slide-pages', 'review-pages', 'position-pages', 'form-pages']
 
 type LinkFieldOptions = { name?: string; label?: string; required?: boolean }
 

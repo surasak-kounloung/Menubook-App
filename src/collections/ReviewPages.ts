@@ -1,0 +1,27 @@
+import type { CollectionConfig } from 'payload'
+
+import { isStaff } from '@/access/roles'
+import { pageFields } from '@/fields/page'
+import { uniquePageSlug } from '@/hooks/uniquePageSlug'
+
+export const ReviewPages: CollectionConfig = {
+  slug: 'review-pages',
+  labels: { singular: 'หน้ารีวิว', plural: 'หน้ารีวิว' },
+  admin: { useAsTitle: 'slug', group: 'เนื้อหา' },
+  access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
+  hooks: { beforeValidate: [uniquePageSlug('top-level')] },
+  fields: [
+    ...pageFields(),
+    { name: 'heading', type: 'text', localized: true, label: 'หัวข้อ' },
+    {
+      name: 'filterGroups',
+      type: 'array',
+      label: 'กลุ่มตัวกรอง',
+      fields: [
+        { name: 'label', type: 'text', localized: true, label: 'ชื่อกลุ่ม' },
+        { name: 'twoColumn', type: 'checkbox', defaultValue: false, label: 'แสดงสองคอลัมน์' },
+        { name: 'categories', type: 'relationship', relationTo: 'review-categories', hasMany: true, label: 'หมวดในกลุ่ม' },
+      ],
+    },
+  ],
+}

@@ -69,6 +69,9 @@ export interface Config {
   collections: {
     books: Book;
     'slide-pages': SlidePage;
+    'review-pages': ReviewPage;
+    reviews: Review;
+    'review-categories': ReviewCategory;
     'position-pages': PositionPage;
     'form-pages': FormPage;
     media: Media;
@@ -82,6 +85,9 @@ export interface Config {
   collectionsSelect: {
     books: BooksSelect<false> | BooksSelect<true>;
     'slide-pages': SlidePagesSelect<false> | SlidePagesSelect<true>;
+    'review-pages': ReviewPagesSelect<false> | ReviewPagesSelect<true>;
+    reviews: ReviewsSelect<false> | ReviewsSelect<true>;
+    'review-categories': ReviewCategoriesSelect<false> | ReviewCategoriesSelect<true>;
     'position-pages': PositionPagesSelect<false> | PositionPagesSelect<true>;
     'form-pages': FormPagesSelect<false> | FormPagesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
@@ -154,6 +160,10 @@ export interface Book {
                 value: number | SlidePage;
               } | null)
             | ({
+                relationTo: 'review-pages';
+                value: number | ReviewPage;
+              } | null)
+            | ({
                 relationTo: 'position-pages';
                 value: number | PositionPage;
               } | null)
@@ -190,6 +200,10 @@ export interface Book {
               | ({
                   relationTo: 'slide-pages';
                   value: number | SlidePage;
+                } | null)
+              | ({
+                  relationTo: 'review-pages';
+                  value: number | ReviewPage;
                 } | null)
               | ({
                   relationTo: 'position-pages';
@@ -242,6 +256,10 @@ export interface SlidePage {
                   | ({
                       relationTo: 'slide-pages';
                       value: number | SlidePage;
+                    } | null)
+                  | ({
+                      relationTo: 'review-pages';
+                      value: number | ReviewPage;
                     } | null)
                   | ({
                       relationTo: 'position-pages';
@@ -326,6 +344,43 @@ export interface Media {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "review-pages".
+ */
+export interface ReviewPage {
+  id: number;
+  book: number | Book;
+  slug: string;
+  locales: ('th' | 'en' | 'cn')[];
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+  };
+  heading?: string | null;
+  filterGroups?:
+    | {
+        label?: string | null;
+        twoColumn?: boolean | null;
+        categories?: (number | ReviewCategory)[] | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "review-categories".
+ */
+export interface ReviewCategory {
+  id: number;
+  book: number | Book;
+  code: string;
+  label: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "position-pages".
  */
 export interface PositionPage {
@@ -373,6 +428,28 @@ export interface FormPage {
   submitLabel?: string | null;
   successMessage?: string | null;
   errorMessage?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews".
+ */
+export interface Review {
+  id: number;
+  _order?: string | null;
+  book: number | Book;
+  visible?: boolean | null;
+  categories?: (number | ReviewCategory)[] | null;
+  tags?:
+    | {
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  cardImage: number | Media;
+  popupImage?: (number | null) | Media;
+  alt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -435,6 +512,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'slide-pages';
         value: number | SlidePage;
+      } | null)
+    | ({
+        relationTo: 'review-pages';
+        value: number | ReviewPage;
+      } | null)
+    | ({
+        relationTo: 'reviews';
+        value: number | Review;
+      } | null)
+    | ({
+        relationTo: 'review-categories';
+        value: number | ReviewCategory;
       } | null)
     | ({
         relationTo: 'position-pages';
@@ -591,6 +680,64 @@ export interface SlidePagesSelect<T extends boolean = true> {
             };
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "review-pages_select".
+ */
+export interface ReviewPagesSelect<T extends boolean = true> {
+  book?: T;
+  slug?: T;
+  locales?: T;
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
+  heading?: T;
+  filterGroups?:
+    | T
+    | {
+        label?: T;
+        twoColumn?: T;
+        categories?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews_select".
+ */
+export interface ReviewsSelect<T extends boolean = true> {
+  _order?: T;
+  book?: T;
+  visible?: T;
+  categories?: T;
+  tags?:
+    | T
+    | {
+        text?: T;
+        id?: T;
+      };
+  cardImage?: T;
+  popupImage?: T;
+  alt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "review-categories_select".
+ */
+export interface ReviewCategoriesSelect<T extends boolean = true> {
+  book?: T;
+  code?: T;
+  label?: T;
   updatedAt?: T;
   createdAt?: T;
 }

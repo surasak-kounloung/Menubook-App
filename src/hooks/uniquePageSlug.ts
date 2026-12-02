@@ -3,10 +3,11 @@ import { ValidationError, type CollectionBeforeValidateHook, type CollectionSlug
 import { RESERVED_BOOK_SLUGS } from '@/lib/urls'
 
 /** Collections whose pages live at `/{book}/{slug}/` and so share one slug space per book. */
-export const TOP_LEVEL_PAGE_COLLECTIONS: CollectionSlug[] = ['slide-pages', 'form-pages']
+export const TOP_LEVEL_PAGE_COLLECTIONS: CollectionSlug[] = ['slide-pages', 'review-pages', 'form-pages']
 
 const COLLECTION_LABELS: Record<string, string> = {
   'slide-pages': 'หน้าสไลด์',
+  'review-pages': 'หน้ารีวิว',
   'form-pages': 'หน้าแบบฟอร์ม',
   'position-pages': 'หน้าตำแหน่ง',
 }

@@ -26,3 +26,7 @@ npm run test:int            # Vitest integration tests
 npx playwright install chromium   # once
 npm run test:e2e            # Playwright e2e tests (starts its own dev server on port 3000)
 ```
+
+## Notes for later plans
+
+- `reviews` uses Payload's `orderable: true`. The order key is the hidden text field `_order` (fractional index); new reviews are added at the end. Sort with `sort: '_order'`.
