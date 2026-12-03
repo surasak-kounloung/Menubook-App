@@ -27,6 +27,7 @@
     "dotenv": "16.4.7",
     "graphql": "^16.8.1",
     "next": "16.4.6",
+    "node-html-parser": "^9.0.10",
     "payload": "3.94.2",
     "react": "19.2.9",
     "react-dom": "19.2.9",
