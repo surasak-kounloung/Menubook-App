@@ -1,0 +1,104 @@
+import fs from 'node:fs'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import type { Payload } from 'payload'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+
+import { assertCanWrite, CONTENT_COLLECTIONS, databaseName, wipeContent } from '@/migration/import/guard'
+import { MediaImporter } from '@/migration/import/media'
+import { makeImage, uploadImage } from '../helpers/images'
+import { buildLegacyFixture, type LegacyFixture } from '../helpers/legacyFixture'
+import { createBook, createUser, getTestPayload, resetDb } from '../helpers/testPayload'
+
+let payload: Payload
+let tmp: string
+let fx: LegacyFixture
+
+describe('migration: write guard, content wipe and media importer', () => {
+  beforeAll(async () => {
+    payload = await getTestPayload()
+  })
+
+  beforeEach(async () => {
+    await resetDb(payload)
+    tmp = await mkdtemp(path.join(os.tmpdir(), 'menubook-legacy-'))
+    fx = await buildLegacyFixture(tmp)
+  })
+
+  afterEach(async () => {
+    await rm(tmp, { recursive: true, force: true })
+  })
+
+  it('reads the database name from the connection string', () => {
+    expect(databaseName('postgres://u:p@127.0.0.1:5433/menubook_test')).toBe('menubook_test')
+    expect(databaseName('postgres://u:p@host/menubook?sslmode=require')).toBe('menubook')
+    expect(databaseName(undefined)).toBe('')
+  })
+  it('allows writing into an empty database without flags', async () => {
+    await expect(assertCanWrite(payload, { fresh: false, confirmWipe: null })).resolves.toBeUndefined()
+  })
+  it('refuses to import on top of existing content', async () => {
+    await createBook(payload, 'main', { isRoot: true })
+    await expect(assertCanWrite(payload, { fresh: false, confirmWipe: null })).rejects.toMatchObject({ code: 'content-exists' })
+  })
+  it('refuses a wipe unless the database is named exactly', async () => {
+    await createBook(payload, 'main', { isRoot: true })
+    await expect(assertCanWrite(payload, { fresh: true, confirmWipe: null })).rejects.toMatchObject({ code: 'wipe-not-confirmed' })
+    await expect(assertCanWrite(payload, { fresh: true, confirmWipe: 'menubook' })).rejects.toThrow(/menubook_test/)
+    await expect(assertCanWrite(payload, { fresh: true, confirmWipe: 'menubook_test' })).resolves.toBeUndefined()
+  })
+  it('wipes all content and media but keeps users', async () => {
+    const admin = await createUser(payload, 'admin')
+    const img = await uploadImage(payload, 'a.webp', await makeImage({ width: 600, height: 600, format: 'webp' }), 'image/webp')
+    const book = await createBook(payload, 'main', { isRoot: true })
+    await payload.update({ collection: 'books', id: book.id, data: { home: { background: img.id } } })
+    await payload.create({ collection: 'slide-pages', data: { book: book.id, slug: 'promotion', locales: ['th', 'en', 'cn'], slides: [{ image: img.id }] } })
+    await payload.updateGlobal({ slug: 'site-settings', data: { siteUrl: 'https://x.test', logo: img.id } })
+    await wipeContent(payload)
+    for (const c of [...CONTENT_COLLECTIONS, 'media'] as const) expect((await payload.count({ collection: c })).totalDocs).toBe(0)
+    expect((await payload.findGlobal({ slug: 'site-settings', depth: 0 })).logo ?? null).toBeNull()
+    expect((await payload.findByID({ collection: 'users', id: admin.id })).email).toBe(admin.email)
+    expect(fs.readdirSync(path.resolve(process.env.MEDIA_DIR!))).toEqual([])
+  })
+  it('wipes a database whose settings were never saved', async () => {
+    await createBook(payload, 'main', { isRoot: true })
+    await expect(wipeContent(payload)).resolves.toBeUndefined()
+    expect((await payload.count({ collection: 'books' })).totalDocs).toBe(0)
+  })
+  it('imports an image once per reference and once per identical file', async () => {
+    const media = new MediaImporter(payload, { legacyRoot: fx.root, wpUploadsRoot: fx.wpUploads })
+    const a = await media.get('picolaser/images/reviews/th/BA-thumbnail-1.jpg')
+    const again = await media.get('picolaser/images/reviews/th/BA-thumbnail-1.jpg')
+    const sameBytes = await media.get('picolaser/images/reviews/en/BA-thumbnail-1.jpg')
+    expect(a).not.toBeNull()
+    expect(again).toBe(a)
+    expect(sameBytes).toBe(a)
+    expect([media.created, media.reused]).toEqual([1, 1])
+    expect((await payload.count({ collection: 'media' })).totalDocs).toBe(1)
+  })
+  it('imports WordPress images from the local copy, including Thai names', async () => {
+    const media = new MediaImporter(payload, { legacyRoot: fx.root, wpUploadsRoot: fx.wpUploads })
+    const id = await media.get('https://www.example.com/wp-content/uploads/2024/04/review_ดริปวิตามิน-06.jpg')
+    const doc = await payload.findByID({ collection: 'media', id: id! })
+    expect(doc.filename).toMatch(/^review_ดริปวิตามิน-06-[0-9a-f]{8}\.jpg$/)
+  })
+  it('records missing and unsupported images and returns null', async () => {
+    const media = new MediaImporter(payload, { legacyRoot: fx.root, wpUploadsRoot: null })
+    expect(await media.get('assets/images/th/promotion/gone.webp')).toBeNull()
+    expect(await media.get('assets/images/th/promotion/gone.webp')).toBeNull()
+    expect(await media.get('https://www.example.com/wp-content/uploads/2024/04/b.jpg')).toBeNull()
+    expect(await media.get('https://www.example.com/wp-content/uploads/2024/04/a.jpg')).toBeNull()
+    expect(await media.get('https://example.com/x.jpg')).toBeNull()
+    expect(media.missingLegacyFiles).toEqual(['assets/images/th/promotion/gone.webp'])
+    expect(media.missingWpFiles).toEqual(['2024/04/a.jpg', '2024/04/b.jpg'])
+    expect(media.unsupported).toHaveLength(1)
+    expect((await payload.count({ collection: 'media' })).totalDocs).toBe(0)
+  })
+  it('refuses a file type the media library does not accept', async () => {
+    await writeFile(path.join(fx.root, 'assets/images/anim.gif'), Buffer.from('GIF89a'))
+    const media = new MediaImporter(payload, { legacyRoot: fx.root, wpUploadsRoot: null })
+    expect(await media.get('assets/images/anim.gif')).toBeNull()
+    expect(media.unsupported[0].ref).toBe('assets/images/anim.gif')
+  })
+})

@@ -1,0 +1,92 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { FileUploadError, ValidationError, type Payload } from 'payload'
+
+import { hashedFilename } from '@/lib/hashedFilename'
+import { resolveAsset } from '@/migration/assets'
+
+const MIME_BY_EXTENSION: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+}
+
+/** Puts legacy image files into the media library, once per reference and once per identical file. */
+export class MediaImporter {
+  created = 0
+  reused = 0
+  readonly unsupported: Array<{ ref: string; reason: string }> = []
+  private readonly missingLegacy = new Set<string>()
+  private readonly missingWp = new Set<string>()
+  private readonly cache = new Map<string, number | string | null>()
+
+  constructor(
+    private readonly payload: Payload,
+    private readonly roots: { legacyRoot: string; wpUploadsRoot: string | null },
+  ) {}
+
+  get missingLegacyFiles(): string[] {
+    return [...this.missingLegacy].sort()
+  }
+
+  get missingWpFiles(): string[] {
+    return [...this.missingWp].sort()
+  }
+
+  async get(ref: string): Promise<number | string | null> {
+    const cached = this.cache.get(ref)
+    if (cached !== undefined) return cached
+    const id = await this.importRef(ref)
+    this.cache.set(ref, id)
+    return id
+  }
+
+  private async importRef(ref: string): Promise<number | string | null> {
+    const asset = resolveAsset(ref, this.roots)
+    if (asset.kind === 'unsupported') return this.reject(ref, asset.reason)
+    if (!asset.exists) {
+      ;(asset.source === 'legacy' ? this.missingLegacy : this.missingWp).add(asset.listPath)
+      return null
+    }
+
+    const name = path.basename(asset.absPath)
+    const mimetype = MIME_BY_EXTENSION[path.extname(name).toLowerCase()]
+    if (!mimetype) return this.reject(ref, `file type not accepted by the media library: ${name}`)
+
+    const data = await readFile(asset.absPath)
+    const existing = await this.payload.find({
+      collection: 'media',
+      where: { filename: { equals: hashedFilename(name, data) } },
+      limit: 1,
+      depth: 0,
+      pagination: false,
+      overrideAccess: true,
+    })
+    if (existing.docs.length > 0) {
+      this.reused += 1
+      return existing.docs[0].id
+    }
+
+    try {
+      const doc = await this.payload.create({
+        collection: 'media',
+        data: { alt: '' },
+        file: { data, mimetype, name, size: data.length },
+        overrideAccess: true,
+      })
+      this.created += 1
+      return doc.id
+    } catch (error) {
+      if (error instanceof ValidationError || error instanceof FileUploadError) {
+        return this.reject(ref, `media library refused the file: ${error.message}`)
+      }
+      throw error
+    }
+  }
+
+  private reject(ref: string, reason: string): null {
+    this.unsupported.push({ ref, reason })
+    return null
+  }
+}
