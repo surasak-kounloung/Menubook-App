@@ -35,11 +35,16 @@ type PageSource = { row: PageRow; book: SiteBook; locale: Locale; page: SitePage
 /**
  * Reads the legacy site and, unless it has a fatal issue or this is a dry run, imports it into the database.
  * Throws `MigrationError` when the database may not be written (content exists, or the wipe is not confirmed).
+ *
+ * Every image the site refers to is looked up on disk first, whatever the outcome: the missing-file lists are
+ * complete after a dry run, a stop on fatal legacy data and a real run alike. A real run adds what the media
+ * importer itself found missing, so neither check can leave a file out.
  */
 export async function runImport(payload: Payload, opts: ImportOptions): Promise<ImportReport> {
   const { site, issues } = readLegacySite(opts.legacyRoot)
   const roots = { legacyRoot: opts.legacyRoot, wpUploadsRoot: opts.wpUploadsRoot }
   const sources = pageSources(site)
+  const files = checkImageFiles(site, roots)
   const report: ImportReport = {
     ok: !issues.some((issue) => issue.level === 'fatal'),
     dryRun: opts.dryRun,
@@ -48,13 +53,12 @@ export async function runImport(payload: Payload, opts: ImportOptions): Promise<
     wpUploadsRoot: opts.wpUploadsRoot,
     counts: { ...NO_COUNTS },
     pages: sources.map((source) => source.row),
-    missingLegacyFiles: [],
-    missingWpFiles: [],
+    missingLegacyFiles: files.missingLegacy,
+    missingWpFiles: files.missingWp,
     skipped: [],
-    issues,
+    issues: [...issues, ...files.unsupported.map(unsupportedImage)],
   }
-  if (!report.ok) return report
-  if (opts.dryRun) return { ...report, ...checkImageFiles(site, roots, issues) }
+  if (!report.ok || opts.dryRun) return report
 
   await assertCanWrite(payload, opts)
   if (opts.fresh) await wipeContent(payload)
@@ -70,15 +74,22 @@ export async function runImport(payload: Payload, opts: ImportOptions): Promise<
 
   const pages: PageRow[] = []
   for (const source of sources) pages.push({ ...source.row, imported: await importedItems(payload, source) })
+  // The importer's reasons come first: they include what the media library refused.
+  const imported = new Set(media.unsupported.map(({ ref }) => ref))
+  const unsupported = [...media.unsupported, ...files.unsupported.filter(({ ref }) => !imported.has(ref))]
   return {
     ...report,
     counts: { ...(await countContent(payload)), mediaCreated: media.created, mediaReused: media.reused },
     pages,
-    missingLegacyFiles: media.missingLegacyFiles,
-    missingWpFiles: media.missingWpFiles,
+    missingLegacyFiles: sortedUnion(files.missingLegacy, media.missingLegacyFiles),
+    missingWpFiles: sortedUnion(files.missingWp, media.missingWpFiles),
     skipped: out.skipped,
-    issues: [...issues, ...media.unsupported.map(({ ref, reason }) => unsupportedImage(ref, reason))],
+    issues: [...issues, ...unsupported.map(unsupportedImage)],
   }
+}
+
+function sortedUnion(a: string[], b: string[]): string[] {
+  return [...new Set([...a, ...b])].sort()
 }
 
 /** One row per page of the legacy site in each of its languages, sorted by URL path. */
@@ -139,24 +150,22 @@ async function countContent(payload: Payload): Promise<Omit<Counts, 'mediaCreate
   }
 }
 
-/** For a dry run: every image the site refers to is looked up on disk, without importing anything. */
-function checkImageFiles(
-  site: LegacySite,
-  roots: { legacyRoot: string; wpUploadsRoot: string | null },
-  issues: Issue[],
-): Pick<ImportReport, 'missingLegacyFiles' | 'missingWpFiles' | 'issues'> {
+type ImageCheck = { missingLegacy: string[]; missingWp: string[]; unsupported: Array<{ ref: string; reason: string }> }
+
+/** Every image the site refers to, looked up on disk without importing anything; the lists are sorted. */
+function checkImageFiles(site: LegacySite, roots: { legacyRoot: string; wpUploadsRoot: string | null }): ImageCheck {
   const missingLegacy = new Set<string>()
   const missingWp = new Set<string>()
-  const unsupported: Issue[] = []
+  const unsupported: ImageCheck['unsupported'] = []
   for (const ref of siteImageRefs(site)) {
     const asset = resolveAsset(ref, roots)
-    if (asset.kind === 'unsupported') unsupported.push(unsupportedImage(ref, asset.reason))
+    if (asset.kind === 'unsupported') unsupported.push({ ref, reason: asset.reason })
     else if (!asset.exists) (asset.source === 'legacy' ? missingLegacy : missingWp).add(asset.listPath)
   }
-  return { missingLegacyFiles: [...missingLegacy].sort(), missingWpFiles: [...missingWp].sort(), issues: [...issues, ...unsupported] }
+  return { missingLegacy: [...missingLegacy].sort(), missingWp: [...missingWp].sort(), unsupported }
 }
 
 /** An image reference the media library cannot take; after a real run, whatever needed it is also in the skipped list. */
-function unsupportedImage(ref: string, reason: string): Issue {
+function unsupportedImage({ ref, reason }: { ref: string; reason: string }): Issue {
   return { level: 'warning', code: 'image-unsupported', where: ref, detail: reason }
 }

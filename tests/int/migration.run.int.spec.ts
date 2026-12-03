@@ -143,6 +143,26 @@ it('a dry run lists every missing file and writes nothing', async () => {
   expect(report.pages.every((p) => p.imported === null)).toBe(true)
   expect((await payload.count({ collection: 'media' })).totalDocs).toBe(0)
 })
+it('lists the same missing files after a real run as after a dry run, popups of skipped reviews included', async () => {
+  await resetDb(payload); const bad = await buildLegacyFixture(otherTmp)
+  // The sculptra review is skipped for its missing card; now its popup is missing too.
+  await rm(path.join(bad.wpUploads, '2024', '04', 'review-sculptra-full.jpg'))
+  const dry = await runImport(payload, opts({ legacyRoot: bad.root, wpUploadsRoot: bad.wpUploads, dryRun: true }))
+  const real = await runImport(payload, opts({ legacyRoot: bad.root, wpUploadsRoot: bad.wpUploads }))
+  expect(real.missingWpFiles).toEqual(dry.missingWpFiles)
+  expect(real.missingWpFiles).toEqual(['2024/04/review-sculptra-card.jpg', '2024/04/review-sculptra-full.jpg'])
+  expect(real.missingLegacyFiles).toEqual(dry.missingLegacyFiles)
+}, 180_000)
+it('still lists the missing files of what was read when the legacy data stops the import', async () => {
+  await resetDb(payload); const bad = await buildLegacyFixture(otherTmp)
+  await removeLastReviewItem(bad.root, 'en/reviews/index.html')
+  const report = await runImport(payload, opts({ legacyRoot: bad.root, wpUploadsRoot: null }))
+  expect(report.ok).toBe(false)
+  expect(report.missingLegacyFiles).toEqual(['assets/images/th/promotion/gone.webp'])
+  expect(report.missingWpFiles).toContain('2024/04/review-sculptra-card.jpg')
+  expect(report.missingWpFiles).toContain('2024/04/review-sculptra-full.jpg')
+  expect(formatReport(report)).toContain('assets/images/th/promotion/gone.webp')
+})
 it('without the WordPress copy it still imports everything else', async () => {
   await resetDb(payload)
   const report = await runImport(payload, opts({ wpUploadsRoot: null }))
