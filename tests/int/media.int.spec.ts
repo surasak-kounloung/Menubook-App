@@ -4,6 +4,7 @@ import type { Payload } from 'payload'
 import sharp from 'sharp'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
+import { hashedFilename } from '@/lib/hashedFilename'
 import { pickImage } from '@/lib/mediaUrl'
 import { makeImage, uploadImage } from '../helpers/images'
 import { getTestPayload, resetDb } from '../helpers/testPayload'
@@ -75,5 +76,22 @@ describe('media library', () => {
   it('returns null for a missing image', () => {
     expect(pickImage(null, 'slide')).toBeNull()
     expect(pickImage(42, 'card')).toBeNull()
+  })
+})
+
+describe('hashedFilename', () => {
+  const data = Buffer.from('content')
+  const hash = hashedFilename('x.webp', data).slice(2, 10)
+  it('only adds the hash to an ordinary name', () => {
+    expect(hashedFilename('promo..final.webp', data)).toBe(`promo..final-${hash}.webp`)
+    expect(hashedFilename('ลด50%.jpg', data)).toBe(`ลด50%-${hash}.jpg`)
+  })
+  it('strips leading dots from the base name', () => {
+    expect(hashedFilename('.hidden.webp', data)).toBe(`hidden-${hash}.webp`)
+    expect(hashedFilename('...a.png', data)).toBe(`a-${hash}.png`)
+  })
+  it('uses "file" when only dots are left before the extension', () => {
+    expect(hashedFilename('..webp', data)).toBe(`file-${hash}.webp`)
+    expect(hashedFilename('.webp', data)).toBe(`file-${hash}.webp`)
   })
 })

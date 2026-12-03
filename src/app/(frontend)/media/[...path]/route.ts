@@ -10,7 +10,9 @@ const CONTENT_TYPES: Record<string, string> = {
   '.webp': 'image/webp',
 }
 
-const BAD_FRAGMENTS = ['/', '\\', '..', '\0']
+// Errors that mean "no such image for this name"; anything else is a real I/O failure.
+const NOT_FOUND_CODES = new Set(['ENOENT', 'ENOTDIR', 'EISDIR', 'ENAMETOOLONG', 'EINVAL'])
+const BAD_FRAGMENTS = ['/', '\\', '\0']
 
 const notFound = () => new Response(null, { status: 404 })
 
@@ -19,13 +21,11 @@ async function serve(params: Promise<{ path: string[] }>, withBody: boolean): Pr
   const segments = (await params).path
   if (segments.length !== 1) return notFound()
 
-  let filename: string
-  try {
-    filename = decodeURIComponent(segments[0])
-  } catch {
+  // Next already decoded the param once; decoding again would break names containing %.
+  const filename = segments[0]
+  if (!filename || filename === '.' || filename === '..' || filename.startsWith('.') || BAD_FRAGMENTS.some((bad) => filename.includes(bad))) {
     return notFound()
   }
-  if (!filename || filename.startsWith('.') || BAD_FRAGMENTS.some((bad) => filename.includes(bad))) return notFound()
 
   const contentType = CONTENT_TYPES[path.extname(filename).toLowerCase()]
   if (!contentType) return notFound()
@@ -37,8 +37,11 @@ async function serve(params: Promise<{ path: string[] }>, withBody: boolean): Pr
   let data: Buffer
   try {
     data = await readFile(filePath)
-  } catch {
-    return notFound()
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code && NOT_FOUND_CODES.has(code)) return notFound()
+    console.error(`media: cannot read "${filename}" (${code ?? 'unknown error'})`, error)
+    throw error
   }
   return new Response(withBody ? new Uint8Array(data) : null, {
     headers: {

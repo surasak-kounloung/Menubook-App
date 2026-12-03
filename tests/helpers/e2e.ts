@@ -58,7 +58,7 @@ export async function loginAs(page: Page, email: string, password: string): Prom
 }
 
 /** Seeds the pages used by the routing tests and uploads two images with awkward filenames. */
-export async function seedRoutingFixtures(): Promise<{ thaiFilename: string; symbolFilename: string }> {
+export async function seedRoutingFixtures(): Promise<{ thaiFilename: string; symbolFilename: string; oddFilenames: string[] }> {
   const payload = await getTestPayload()
   await resetDb(payload)
 
@@ -80,5 +80,10 @@ export async function seedRoutingFixtures(): Promise<{ thaiFilename: string; sym
     const media = await uploadImage(payload, name, data, 'image/webp')
     stored.push(media.filename ?? '')
   }
-  return { thaiFilename: stored[0], symbolFilename: stored[1] }
+  const odd: string[] = []
+  for (const [index, name] of ['ลด50%.webp', 'promo..final.webp', '.hidden.webp'].entries()) {
+    const data = await makeImage({ width: 600, height: 800, format: 'webp', seed: index + 10 })
+    odd.push((await uploadImage(payload, name, data, 'image/webp')).filename ?? '')
+  }
+  return { thaiFilename: stored[0], symbolFilename: stored[1], oddFilenames: odd }
 }

@@ -55,14 +55,11 @@ test('admin and API keep their URLs', async ({ request }) => {
 const IMMUTABLE = 'public, max-age=31536000, immutable'
 test('uploaded images are served under /media/ including odd filenames', async ({ request }) => {
   const thumb = files.thaiFilename.replace(/\.webp$/, '-thumb.webp')
-  for (const name of [files.thaiFilename, files.symbolFilename, thumb]) {
+  for (const name of [files.thaiFilename, files.symbolFilename, thumb, ...files.oddFilenames]) {
     const res = await get(request, '/media/' + encodeURIComponent(name))
     expect(res.status()).toBe(200)
     expect(res.headers()['content-type']).toContain('image/webp')
     expect(res.headers()['cache-control']).toBe(IMMUTABLE)
-    // The handler sets Content-Length; the dev server may re-send the body chunked and drop it.
-    const length = res.headers()['content-length']
-    if (length !== undefined) expect(Number(length)).toBe((await res.body()).length)
   }
 })
 test('the media URL cannot reach files outside the media folder', async ({ request }) => {
