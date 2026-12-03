@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { getPayload, type Payload } from 'payload'
 
 import type { Role } from '@/access/roles'
+import { SiteSettings } from '@/globals/SiteSettings'
+import { LOCALES } from '@/lib/urls'
 import config from '@/payload.config'
 import type { Book, User } from '@/payload-types'
 
@@ -31,13 +33,43 @@ export async function getTestPayload(): Promise<Payload> {
   return getPayload({ config })
 }
 
+/** The site URL a fresh database has: the default of the settings field. */
+function defaultSiteUrl(): string {
+  const field = SiteSettings.fields.find((f) => 'name' in f && f.name === 'siteUrl')
+  const value = field && 'defaultValue' in field ? field.defaultValue : undefined
+  if (typeof value !== 'string') throw new Error('resetDb: site-settings field siteUrl has no default text')
+  return value
+}
+
 /**
- * Deletes every document: content collections (reverse config order), then media,
- * then users. `payload-*` collections are skipped. MEDIA_DIR is emptied.
+ * Returns the site-settings global to the state of a fresh database: no images, no texts in any
+ * language, the default site URL. `fallbackLocale: false` keeps Thai texts from being copied into
+ * the other languages while they are written.
+ */
+async function resetSiteSettings(payload: Payload): Promise<void> {
+  const ui = { backLabel: null, clearLabel: null, submitLabel: null, noResultText: null, searchPrefix: null }
+  for (const locale of LOCALES) {
+    const shared = locale === 'th' ? { logo: null, favicon: null, ogImage: null, siteUrl: defaultSiteUrl() } : {}
+    await payload.updateGlobal({
+      slug: 'site-settings',
+      locale,
+      fallbackLocale: false,
+      data: { ...shared, metaTitle: null, metaDescription: null, ui },
+      overrideAccess: true,
+    })
+  }
+}
+
+/**
+ * Resets the site-settings global, then deletes every document: content collections (reverse
+ * config order), then media, then users. `payload-*` collections are skipped. MEDIA_DIR is emptied.
  */
 export async function resetDb(payload: Payload): Promise<void> {
   assertTestDatabase()
   const mediaDir = testMediaDir()
+
+  // First, so that no settings image is left pointing at a deleted media document.
+  await resetSiteSettings(payload)
 
   const slugs = payload.config.collections
     .map((collection) => collection.slug as string)

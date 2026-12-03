@@ -4,7 +4,7 @@ import path from 'node:path'
 import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { LOCALES, type Locale } from '@/lib/urls'
+import type { Locale } from '@/lib/urls'
 import { importBookLinks, importBooks } from '@/migration/import/books'
 import { toNewLink, type PageIndex } from '@/migration/import/links'
 import { MediaImporter } from '@/migration/import/media'
@@ -32,15 +32,6 @@ const page = async <C extends 'slide-pages' | 'position-pages' | 'form-pages'>(c
   return (await payload.find({ collection: c, where: { book: { equals: owner.id }, slug: { equals: slug } }, locale, depth: 1 })).docs[0]
 }
 
-/** Site settings survive resetDb: empty what the import wrote (all but the required site URL) for the test files that follow. */
-async function clearSettings(): Promise<void> {
-  const ui = { backLabel: null, clearLabel: null, submitLabel: null, noResultText: null, searchPrefix: null }
-  for (const locale of LOCALES) {
-    const images = locale === 'th' ? { logo: null, favicon: null, ogImage: null } : {}
-    await payload.updateGlobal({ slug: 'site-settings', locale, fallbackLocale: false, data: { ...images, metaTitle: null, metaDescription: null, ui } })
-  }
-}
-
 describe('migration: settings, books, pages and links', () => {
   beforeAll(async () => {
     payload = await getTestPayload()
@@ -58,7 +49,6 @@ describe('migration: settings, books, pages and links', () => {
   }, 180_000)
 
   afterAll(async () => {
-    await clearSettings()
     await rm(tmp, { recursive: true, force: true })
   })
 
@@ -131,7 +121,7 @@ describe('migration: settings, books, pages and links', () => {
     expect(cn.ui).toMatchObject({ backLabel: 'Go Back', clearLabel: '清除', submitLabel: '确认', noResultText: '未找到相关案例' })
   })
   it('writes the default title and description in Thai only', async () => {
-    // Settings survive resetDb, so earlier runs may have left other languages; clear them, then import again.
+    // Clear the other languages, then import again: the import alone must leave them empty.
     for (const locale of ['en', 'cn'] as const) {
       await payload.updateGlobal({ slug: 'site-settings', locale, fallbackLocale: false, data: { metaTitle: null, metaDescription: null } })
     }
