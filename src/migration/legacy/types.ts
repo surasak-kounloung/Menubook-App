@@ -50,3 +50,29 @@ export type LegacyReviews = {
   groups: LegacyFilterGroup[]
   items: LegacyReviewItem[]
 }
+
+export type Localized<T> = Partial<Record<Locale, T>>
+export type SitePage =
+  | { kind: 'slides'; slug: string; locales: Locale[]; content: Localized<LegacySlide[]> }
+  | { kind: 'reviews'; slug: string; locales: Locale[]; content: Localized<LegacyReviews> }
+  | { kind: 'position'; slug: string; locales: Locale[]; content: Localized<LegacyPosition> }
+  | { kind: 'form'; slug: string; locales: Locale[]; content: Localized<LegacyForm> }
+/** `dir` is null for the root book. `nav` and `home` come from the home page of the book in each language. */
+export type SiteBook = {
+  dir: string | null
+  slug: string
+  isRoot: boolean
+  layout: HomeLayout
+  nav: Localized<LegacyNavItem[]>
+  home: Localized<LegacyHome>
+  pages: SitePage[]
+}
+/** Every image value in here is canonical (see `canonicalRef`). */
+export type LegacySite = {
+  root: string
+  head: LegacyHead
+  hotspotBoxes: Record<string, HotspotBox>
+  books: SiteBook[]
+  pages: LegacyPageRef[]
+}
+export type Issue = { level: 'fatal' | 'warning' | 'info'; code: string; where: string; detail: string }
