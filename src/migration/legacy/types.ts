@@ -32,3 +32,21 @@ export type LegacyForm = {
 }
 /** Pixels, on the desktop layout. */
 export type HotspotBox = { x: number; y: number; width: number; height: number }
+
+/** A review card in file order; `visible` is false when the legacy page has it commented out. `classes` link it to filter option codes. */
+export type LegacyReviewItem = {
+  classes: string[]
+  cardImage: string
+  alt: string
+  tags: string[]
+  popupImage: string
+  visible: boolean
+}
+export type LegacyFilterGroup = { label: string; twoColumn: boolean; options: Array<{ code: string; label: string }> }
+export type LegacyReviews = {
+  heading: string
+  clearLabel: string
+  submitLabel: string
+  groups: LegacyFilterGroup[]
+  items: LegacyReviewItem[]
+}
