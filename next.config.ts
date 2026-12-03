@@ -9,13 +9,6 @@ const dirname = path.dirname(__filename)
 const nextConfig: NextConfig = {
   // Public URLs keep their trailing slash; src/proxy.ts handles it. Never use `trailingSlash: true`: it would also affect /admin and /api.
   skipTrailingSlashRedirect: true,
-  images: {
-    localPatterns: [
-      {
-        pathname: '/api/media/file/**',
-      },
-    ],
-  },
   webpack: (webpackConfig) => {
     webpackConfig.resolve.extensionAlias = {
       '.cjs': ['.cts', '.cjs'],

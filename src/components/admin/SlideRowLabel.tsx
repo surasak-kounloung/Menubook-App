@@ -43,7 +43,10 @@ export function SlideRowLabel(): React.JSX.Element {
   const thumb = media?.sizes?.thumb?.url ?? media?.url
   return (
     <span style={{ alignItems: 'center', display: 'inline-flex', gap: 8 }}>
-      {thumb ? <img alt="" src={thumb} style={{ height: 48, width: 'auto' }} /> : null}
+      {thumb ? (
+        // eslint-disable-next-line @next/next/no-img-element -- an admin thumbnail served by Payload, not a public page image
+        <img alt="" src={thumb} style={{ height: 48, width: 'auto' }} />
+      ) : null}
       <span>{media?.filename}</span>
       {hidden ? <strong>ซ่อน</strong> : null}
     </span>

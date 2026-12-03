@@ -22,7 +22,9 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'html',
+  reporter: [['list'], ['html', { open: 'never' }]],
+  // The first visit to a route compiles it in `next dev`, which can take a while.
+  timeout: 60_000,
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
@@ -44,5 +46,7 @@ export default defineConfig({
     reuseExistingServer: false,
     // `/` answers 404 while the test database has no root book, so wait on an URL that always answers 200.
     url: 'http://localhost:3000/api/users/me',
+    // A cold `next dev` start compiles Payload and pushes the schema before it answers.
+    timeout: 300_000,
   },
 })

@@ -1,5 +1,6 @@
 import { mkdir, readdir, rm } from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { getPayload, type Payload } from 'payload'
 
 import type { Role } from '@/access/roles'
@@ -10,6 +11,19 @@ function assertTestDatabase(): void {
   if (!/\/menubook_test$/.test(process.env.DATABASE_URL ?? '')) {
     throw new Error('Refusing to run: DATABASE_URL must point to the menubook_test database')
   }
+}
+
+const PROJECT_TMP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.tmp')
+
+/** MEDIA_DIR, resolved; resetDb empties it, so it must lie inside the project's .tmp folder. */
+function testMediaDir(): string {
+  const dir = path.resolve(process.env.MEDIA_DIR ?? '')
+  const relative = path.relative(PROJECT_TMP, dir)
+  const inside = relative !== '' && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)
+  if (!process.env.MEDIA_DIR || !inside) {
+    throw new Error(`Refusing to run: MEDIA_DIR must be a folder inside ${PROJECT_TMP} because resetDb empties it (MEDIA_DIR is "${process.env.MEDIA_DIR ?? ''}")`)
+  }
+  return dir
 }
 
 export async function getTestPayload(): Promise<Payload> {
@@ -23,6 +37,7 @@ export async function getTestPayload(): Promise<Payload> {
  */
 export async function resetDb(payload: Payload): Promise<void> {
   assertTestDatabase()
+  const mediaDir = testMediaDir()
 
   const slugs = payload.config.collections
     .map((collection) => collection.slug as string)
@@ -31,21 +46,20 @@ export async function resetDb(payload: Payload): Promise<void> {
   const order = [...content, ...slugs.filter((s) => s === 'media'), ...slugs.filter((s) => s === 'users')]
 
   for (const slug of order) {
-    await payload.delete({
+    const { errors } = await payload.delete({
       collection: slug as never,
       where: { id: { exists: true } },
       context: { skipDeleteGuards: true },
       overrideAccess: true,
     })
+    if (errors.length > 0) {
+      throw new Error(`resetDb: could not delete from ${slug}: ${errors.map((e) => `#${String(e.id)} ${e.message}`).join('; ')}`)
+    }
   }
 
-  const mediaDir = process.env.MEDIA_DIR
-  if (mediaDir) {
-    const dir = path.resolve(mediaDir)
-    await mkdir(dir, { recursive: true })
-    for (const entry of await readdir(dir)) {
-      await rm(path.join(dir, entry), { recursive: true, force: true })
-    }
+  await mkdir(mediaDir, { recursive: true })
+  for (const entry of await readdir(mediaDir)) {
+    await rm(path.join(mediaDir, entry), { recursive: true, force: true })
   }
 }
 
