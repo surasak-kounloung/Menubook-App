@@ -1,9 +1,9 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { getPayload } from 'payload'
 
 import config from '@/payload.config'
-import { MigrationError } from './import/errors'
+import { MigrationError, type MigrationErrorCode } from './import/errors'
 import { runImport, type ImportOptions } from './import/runImport'
 import { formatReport, type ImportReport } from './report'
 
@@ -24,8 +24,9 @@ const USAGE = [
   `  --report-dir <โฟลเดอร์>         โฟลเดอร์ของไฟล์รายงาน (ค่าเริ่มต้น ${DEFAULT_REPORT_DIR})`,
 ].join('\n')
 
-function badArguments(problem: string): MigrationError {
-  return new MigrationError('bad-arguments', `${problem}\n\n${USAGE}`)
+/** An error about what the person typed: the problem, then how to use the command. */
+function argumentError(problem: string, code: MigrationErrorCode = 'bad-arguments'): MigrationError {
+  return new MigrationError(code, `${problem}\n\n${USAGE}`)
 }
 
 /** Reads the command's arguments; relative paths are resolved against the current folder. */
@@ -34,21 +35,21 @@ export function parseArgs(argv: string[]): CliArgs {
   const switches = new Set<string>()
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
-    if (values.has(arg) || switches.has(arg)) throw badArguments(`ระบุ ${arg} ซ้ำ`)
+    if (values.has(arg) || switches.has(arg)) throw argumentError(`ระบุ ${arg} ซ้ำ`)
     if (SWITCHES.includes(arg)) {
       switches.add(arg)
     } else if (VALUE_FLAGS.includes(arg)) {
       const value = argv[i + 1]
-      if (value === undefined || value === '' || value.startsWith('--')) throw badArguments(`${arg} ต้องตามด้วยค่า`)
+      if (value === undefined || value === '' || value.startsWith('--')) throw argumentError(`${arg} ต้องตามด้วยค่า`)
       values.set(arg, value)
       i++
     } else {
-      throw badArguments(`ไม่รู้จักอาร์กิวเมนต์ "${arg}"`)
+      throw argumentError(`ไม่รู้จักอาร์กิวเมนต์ "${arg}"`)
     }
   }
 
   const legacy = values.get('--legacy')
-  if (legacy === undefined) throw badArguments('ต้องระบุ --legacy ตามด้วยโฟลเดอร์ของเว็บเดิม')
+  if (legacy === undefined) throw argumentError('ต้องระบุ --legacy ตามด้วยโฟลเดอร์ของเว็บเดิม')
   const wpUploads = values.get('--wp-uploads')
   return {
     legacyRoot: path.resolve(legacy),
@@ -91,10 +92,39 @@ export function exitCodeFor(report: ImportReport, strict: boolean): 0 | 1 | 2 {
   return strict && incomplete ? 2 : 0
 }
 
+async function isFolder(dir: string): Promise<boolean> {
+  try {
+    return (await stat(dir)).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Before any database work: the source folders must exist, or a mistyped path would read as "every image
+ * is missing", and the report folder must be creatable, or the report would be lost after the import.
+ */
+async function prepareFolders(args: CliArgs): Promise<void> {
+  if (!(await isFolder(args.legacyRoot))) {
+    throw argumentError(`ไม่พบโฟลเดอร์ของเว็บเดิม "${args.legacyRoot}": --legacy ต้องเป็นโฟลเดอร์ที่มีอยู่`, 'legacy-invalid')
+  }
+  if (args.wpUploadsRoot !== null && !(await isFolder(args.wpUploadsRoot))) {
+    throw argumentError(`ไม่พบโฟลเดอร์สำเนา WordPress uploads "${args.wpUploadsRoot}": --wp-uploads ต้องเป็นโฟลเดอร์ที่มีอยู่`)
+  }
+  try {
+    await mkdir(args.reportDir, { recursive: true })
+  } catch (error) {
+    const reason = error instanceof Error && 'code' in error ? String(error.code) : String(error)
+    throw argumentError(`สร้างโฟลเดอร์รายงาน "${args.reportDir}" ไม่ได้ (${reason}): --report-dir ต้องเป็นโฟลเดอร์ที่สร้างและเขียนได้`)
+  }
+}
+
 /** Everything the command does; returns its exit code. A `MigrationError` is printed; any other error is thrown on. */
 export async function main(argv: string[]): Promise<0 | 1 | 2> {
   try {
-    const { reportDir, strict, ...opts } = parseArgs(argv)
+    const args = parseArgs(argv)
+    await prepareFolders(args)
+    const { reportDir, strict, ...opts } = args
     const payload = await getPayload({ config })
     const report = await runImport(payload, opts)
     console.log(formatReport(report))

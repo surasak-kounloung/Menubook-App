@@ -1,11 +1,11 @@
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
-import { exitCodeFor, parseArgs, writeReportFiles } from '@/migration/cli'
+import { exitCodeFor, main, parseArgs, writeReportFiles } from '@/migration/cli'
 import { MigrationError } from '@/migration/import/errors'
 import type { ImportReport } from '@/migration/report'
 import { buildLegacyFixture } from '../helpers/legacyFixture'
@@ -45,6 +45,27 @@ function sampleReport(over: Partial<ImportReport>): ImportReport {
   }
 }
 
+const REPORT_FILES = ['report.json', 'report.txt', 'missing-legacy-files.txt', 'missing-wp-uploads.txt']
+
+/** The report files that exist in `dir`. */
+const reportFilesIn = (dir: string) => REPORT_FILES.filter((name) => fs.existsSync(path.join(dir, name)))
+
+/**
+ * Runs the command in this process with its console output captured. Every call stops before connecting
+ * to the database; `--dry-run` keeps even a regression from writing into the test database.
+ */
+async function runMain(argv: string[]): Promise<{ code: number; errors: string }> {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  try {
+    const code = await main(argv)
+    return { code, errors: error.mock.calls.map((call) => call.join(' ')).join('\n') }
+  } finally {
+    error.mockRestore()
+    log.mockRestore()
+  }
+}
+
 it('parses arguments with defaults', () => {
   expect(parseArgs(['--legacy', '..'])).toEqual({ legacyRoot: path.resolve('..'), wpUploadsRoot: null, fresh: false, confirmWipe: null, dryRun: false, strict: false, reportDir: path.resolve('.tmp/migration') })
   expect(parseArgs(['--legacy', 'a', '--wp-uploads', 'b', '--fresh', '--confirm-wipe', 'menubook', '--dry-run', '--strict', '--report-dir', 'r'])).toMatchObject({ wpUploadsRoot: path.resolve('b'), fresh: true, confirmWipe: 'menubook', dryRun: true, strict: true, reportDir: path.resolve('r') })
@@ -74,3 +95,34 @@ it('runs end to end as a command in dry-run mode', async () => {
   expect(result.stdout).toContain('gone.webp')
   expect(fs.existsSync(path.join(reportDir, 'report.json'))).toBe(true)
 }, 120_000)
+
+it('stops before the database with a Thai message when the --legacy folder does not exist', async () => {
+  const legacy = path.join(tmpDir, 'no-such-legacy')
+  const reports = path.join(tmpDir, 'reports-legacy')
+  const { code, errors } = await runMain(['--legacy', legacy, '--dry-run', '--report-dir', reports])
+  expect(code).toBe(1)
+  expect(errors).toContain(legacy)
+  expect(errors).toMatch(/[ก-๙]/)
+  expect(reportFilesIn(reports)).toEqual([])
+})
+it('stops before the database with a Thai message when the --wp-uploads folder does not exist', async () => {
+  const legacy = path.join(tmpDir, 'empty-legacy')
+  await mkdir(legacy, { recursive: true })
+  const uploads = path.join(tmpDir, 'no-such-uploads')
+  const reports = path.join(tmpDir, 'reports-uploads')
+  const { code, errors } = await runMain(['--legacy', legacy, '--wp-uploads', uploads, '--dry-run', '--report-dir', reports])
+  expect(code).toBe(1)
+  expect(errors).toContain(uploads)
+  expect(errors).toMatch(/[ก-๙]/)
+  expect(reportFilesIn(reports)).toEqual([])
+})
+it('stops before the database with a Thai message when the report folder cannot be created', async () => {
+  const legacy = path.join(tmpDir, 'empty-legacy')
+  await mkdir(legacy, { recursive: true })
+  const reports = path.join(tmpDir, 'a-file-not-a-folder')
+  await writeFile(reports, '')
+  const { code, errors } = await runMain(['--legacy', legacy, '--dry-run', '--report-dir', reports])
+  expect(code).toBe(1)
+  expect(errors).toContain(reports)
+  expect(errors).toMatch(/[ก-๙]/)
+})
