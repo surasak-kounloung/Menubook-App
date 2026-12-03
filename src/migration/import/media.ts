@@ -11,6 +11,10 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   '.png': 'image/png',
   '.webp': 'image/webp',
 }
+/** For the person reading the report: `jpg, jpeg, png, webp`. */
+const ACCEPTED_TYPES = Object.keys(MIME_BY_EXTENSION)
+  .map((extension) => extension.slice(1))
+  .join(', ')
 
 /** Puts legacy image files into the media library, once per reference and once per identical file. */
 export class MediaImporter {
@@ -60,7 +64,7 @@ export class MediaImporter {
 
     const name = path.basename(asset.absPath)
     const mimetype = MIME_BY_EXTENSION[path.extname(name).toLowerCase()]
-    if (!mimetype) return this.reject(ref, `file type not accepted by the media library: ${name}`)
+    if (!mimetype) return this.reject(ref, `คลังรูปไม่รับไฟล์ชนิดนี้ (รับเฉพาะ ${ACCEPTED_TYPES}): ${name}`)
 
     const data = await readFile(asset.absPath)
     const existing = await this.payload.find({
@@ -87,7 +91,7 @@ export class MediaImporter {
       return doc.id
     } catch (error) {
       if (error instanceof ValidationError || error instanceof FileUploadError) {
-        return this.reject(ref, `media library refused the file: ${error.message}`)
+        return this.reject(ref, `คลังรูปไม่รับไฟล์นี้: ${error.message}`)
       }
       throw error
     }

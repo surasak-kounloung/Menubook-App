@@ -125,12 +125,12 @@ function hotspotsOf({ site, out, index }: Run, slide: LegacySlide, where: string
   for (const { name, href } of slide.hotspots) {
     const box = Object.hasOwn(site.hotspotBoxes, name) ? site.hotspotBoxes[name] : undefined
     if (!box) {
-      out.skip('hotspot', where, `link "${name}" to ${href} has no box in assets/css/promotion.css`)
+      out.skip('hotspot', where, `ลิงก์ "${name}" ไปที่ ${href} ไม่มีการกำหนดตำแหน่งใน assets/css/promotion.css`)
       continue
     }
     const link = toNewLink({ href, newTab: false }, site, index)
     if (!link) {
-      out.skip('hotspot', where, `link "${name}" leads to ${href}, which is neither an imported page nor an http(s) URL`)
+      out.skip('hotspot', where, `ลิงก์ "${name}" ไปที่ ${href} ซึ่งไม่ใช่หน้าที่นำเข้าแล้ว และไม่ใช่ลิงก์ http(s)`)
       continue
     }
     hotspots.push({ link: toLinkData(link), ...box })

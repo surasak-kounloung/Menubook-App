@@ -17,10 +17,15 @@ type PageOf<K extends SitePage['kind']> = Extract<SitePage, { kind: K }>
 export async function importSettings(payload: Payload, site: LegacySite, media: MediaImporter, out: Collector): Promise<void> {
   const { head } = site
   const images: { logo?: number; favicon?: number; ogImage?: number } = {}
-  for (const [field, ref] of [['logo', head.logo], ['favicon', head.favicon], ['ogImage', head.ogImage]] as const) {
+  const fields = [
+    ['logo', 'โลโก้', head.logo],
+    ['favicon', 'favicon', head.favicon],
+    ['ogImage', 'รูปสำหรับแชร์', head.ogImage],
+  ] as const
+  for (const [field, label, ref] of fields) {
     if (ref === null) continue
     const id = await media.get(ref)
-    if (id === null) out.skip('site-image', HEAD_PAGE, `${field} image ${ref} is missing or was refused by the media library`)
+    if (id === null) out.skip('site-image', HEAD_PAGE, `${label} (${field}): หาไฟล์รูป ${ref} ไม่เจอ หรือคลังรูปไม่รับไฟล์นี้`)
     else images[field] = dbId(id)
   }
 

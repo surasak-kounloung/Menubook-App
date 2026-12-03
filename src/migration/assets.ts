@@ -29,18 +29,18 @@ export function resolveAsset(ref: string, roots: { legacyRoot: string; wpUploads
     try {
       decoded = decodeURIComponent(ref.replace(WP_UPLOADS_PREFIX, '').split(/[?#]/)[0])
     } catch {
-      return { kind: 'unsupported', reason: `bad percent-encoding in ${ref}` }
+      return { kind: 'unsupported', reason: `ที่อยู่รูปเข้ารหัสด้วย % ไม่ถูกต้อง: ${ref}` }
     }
     const listPath = path.posix.normalize(decoded)
-    if (escapesRoot(listPath)) return { kind: 'unsupported', reason: `path leaves the uploads folder: ${ref}` }
+    if (escapesRoot(listPath)) return { kind: 'unsupported', reason: `ที่อยู่รูปชี้ออกนอกโฟลเดอร์ uploads ของ WordPress: ${ref}` }
     if (roots.wpUploadsRoot === null) return { kind: 'file', source: 'wp', absPath: '', listPath, exists: false }
     const absPath = path.join(roots.wpUploadsRoot, ...listPath.split('/'))
     return { kind: 'file', source: 'wp', absPath, listPath, exists: isFile(absPath) }
   }
-  if (URL_LIKE.test(ref)) return { kind: 'unsupported', reason: `not a legacy file or a WordPress upload: ${ref}` }
-  if (ref === '') return { kind: 'unsupported', reason: 'empty reference' }
+  if (URL_LIKE.test(ref)) return { kind: 'unsupported', reason: `ไม่ใช่ไฟล์ของเว็บเดิม และไม่ใช่รูปใน uploads ของ WordPress: ${ref}` }
+  if (ref === '') return { kind: 'unsupported', reason: 'ไม่ได้ระบุที่อยู่รูป' }
   const listPath = path.posix.normalize(ref)
-  if (escapesRoot(listPath)) return { kind: 'unsupported', reason: `path leaves the legacy site: ${ref}` }
+  if (escapesRoot(listPath)) return { kind: 'unsupported', reason: `ที่อยู่รูปชี้ออกนอกโฟลเดอร์เว็บเดิม: ${ref}` }
   const absPath = path.join(roots.legacyRoot, ...listPath.split('/'))
   return { kind: 'file', source: 'legacy', absPath, listPath, exists: isFile(absPath) }
 }

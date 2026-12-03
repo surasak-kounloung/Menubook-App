@@ -50,13 +50,13 @@ export function readLegacySite(legacyRoot: string): { site: LegacySite; issues: 
     const html = fs.readFileSync(path.join(legacyRoot, ...ref.relFile.split('/')), 'utf8')
     const detected = detectKind(html)
     if (!detected) {
-      issues.push({ level: 'fatal', code: 'unknown-page-kind', where: ref.urlPath, detail: `${ref.relFile} is neither a home, slides, reviews, position nor form page` })
+      issues.push({ level: 'fatal', code: 'unknown-page-kind', where: ref.urlPath, detail: `${ref.relFile} ไม่ใช่หน้าแรก หน้าสไลด์ หน้ารีวิว หน้าตำแหน่ง หรือหน้าแบบฟอร์ม ระบบจึงไม่รู้ว่าจะนำเข้าอย่างไร` })
       continue
     }
     const draft = drafts.get(ref.bookDir)!
     if (detected.kind === 'home') {
       if (ref.pagePath.length > 0) {
-        issues.push({ level: 'warning', code: 'home-not-at-book-root', where: ref.urlPath, detail: `${ref.relFile} looks like a home page but sits inside a book page path; ignored` })
+        issues.push({ level: 'warning', code: 'home-not-at-book-root', where: ref.urlPath, detail: `${ref.relFile} ดูเหมือนหน้าแรก แต่อยู่ในโฟลเดอร์ของหน้าอื่นในสมุด จึงไม่นำเข้า` })
         continue
       }
       const layout = detected.layout!
@@ -72,7 +72,7 @@ export function readLegacySite(legacyRoot: string): { site: LegacySite; issues: 
   const books = [...drafts.values()].map((draft) => finishBook(draft, legacyRoot, issues)).sort(compareBooks)
   addRootBackground(books[0], legacyRoot)
   if (!drafts.get(null)!.home.th) {
-    issues.push({ level: 'fatal', code: 'no-root-home', where: '/', detail: 'index.html at the root is missing or is not a home page' })
+    issues.push({ level: 'fatal', code: 'no-root-home', where: '/', detail: 'ไม่พบ index.html ที่โฟลเดอร์บนสุดของเว็บเดิม หรือไฟล์นั้นไม่ใช่หน้าแรก' })
   }
   return { site: { root: legacyRoot, head, hotspotBoxes, books, pages: refs }, issues }
 }
@@ -108,7 +108,7 @@ function addPage(
   }
   const { page } = entry
   if (page.kind !== kind) {
-    issues.push({ level: 'fatal', code: 'page-kind-differs', where: ref.urlPath, detail: `${ref.relFile} is a ${kind} page but the same page in another language is a ${page.kind} page` })
+    issues.push({ level: 'fatal', code: 'page-kind-differs', where: ref.urlPath, detail: `${ref.relFile} เป็นหน้าแบบ ${kind} แต่หน้าเดียวกันในภาษาอื่นเป็นหน้าแบบ ${page.kind}` })
     return
   }
   const rel = ref.relFile
@@ -118,7 +118,7 @@ function addPage(
     const missing = new Set<string>()
     for (const slide of slides) for (const hotspot of slide.hotspots) if (!(hotspot.name in hotspotBoxes)) missing.add(hotspot.name)
     for (const name of missing) {
-      issues.push({ level: 'warning', code: 'hotspot-box-missing', where: ref.urlPath, detail: `link "${name}" on a slide has no box in assets/css/promotion.css` })
+      issues.push({ level: 'warning', code: 'hotspot-box-missing', where: ref.urlPath, detail: `ลิงก์ "${name}" บนสไลด์ไม่มีการกำหนดตำแหน่งใน assets/css/promotion.css` })
     }
   } else if (page.kind === 'reviews') {
     const reviews = parseReviews(html)
@@ -171,16 +171,16 @@ function checkReviews(content: Localized<LegacyReviews>, urlPaths: Partial<Recor
     const other = content[locale]!
     const where = urlPaths[locale] ?? ''
     if (other.items.length !== base.items.length) {
-      issues.push({ level: 'fatal', code: 'review-count-differs', where, detail: `${locale} has ${other.items.length} review items, ${baseLocale} has ${base.items.length}` })
+      issues.push({ level: 'fatal', code: 'review-count-differs', where, detail: `หน้าภาษา ${locale} มีรีวิว ${other.items.length} รายการ แต่หน้าภาษา ${baseLocale} มี ${base.items.length} รายการ` })
       continue
     }
     other.items.forEach((item, index) => {
       const baseItem = base.items[index]
       if (!sameCard(baseItem.cardImage, item.cardImage, legacyRoot)) {
-        issues.push({ level: 'fatal', code: 'review-card-differs', where, detail: `item ${index + 1}: ${baseLocale} card is ${baseItem.cardImage}, ${locale} card is ${item.cardImage}` })
+        issues.push({ level: 'fatal', code: 'review-card-differs', where, detail: `รีวิวลำดับที่ ${index + 1}: รูปการ์ดในหน้าภาษา ${baseLocale} คือ ${baseItem.cardImage} แต่ในหน้าภาษา ${locale} คือ ${item.cardImage}` })
       }
       if (baseItem.classes.join(' ') !== item.classes.join(' ')) {
-        issues.push({ level: 'info', code: 'review-class-differs', where, detail: `item ${index + 1}: ${baseLocale} classes are "${baseItem.classes.join(' ')}", ${locale} classes are "${item.classes.join(' ')}"` })
+        issues.push({ level: 'info', code: 'review-class-differs', where, detail: `รีวิวลำดับที่ ${index + 1}: class ในหน้าภาษา ${baseLocale} คือ "${baseItem.classes.join(' ')}" แต่ในหน้าภาษา ${locale} คือ "${item.classes.join(' ')}"` })
       }
     })
   }

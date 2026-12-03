@@ -66,14 +66,14 @@ export async function importBookLinks(payload: Payload, site: LegacySite, media:
       for (const item of book.nav[locale] ?? []) {
         const link = toNewLink(item.link, site, index)
         if (link) nav.push({ label: item.label, link: toLinkData(link) })
-        else out.skip('nav-item', where, `"${item.label}" leads to ${item.link.href}, which is neither an imported page nor an http(s) URL`)
+        else out.skip('nav-item', where, `"${item.label}" ลิงก์ไปที่ ${item.link.href} ซึ่งไม่ใช่หน้าที่นำเข้าแล้ว และไม่ใช่ลิงก์ http(s)`)
       }
 
       const menuButtons: MenuButtonData[] = []
       for (const button of home.menuButtons) {
         const link = toNewLink(button.link, site, index)
         if (!link) {
-          out.skip('menu-button', where, `button ${button.image} leads to ${button.link.href}, which is neither an imported page nor an http(s) URL`)
+          out.skip('menu-button', where, `ปุ่มรูป ${button.image} ลิงก์ไปที่ ${button.link.href} ซึ่งไม่ใช่หน้าที่นำเข้าแล้ว และไม่ใช่ลิงก์ http(s)`)
           continue
         }
         const image = await imageOrSkip(button.image, 'menu-button', where, media, out)
@@ -94,6 +94,6 @@ export async function importBookLinks(payload: Payload, site: LegacySite, media:
 /** The media id of a legacy image, or null after recording why it was skipped. */
 export async function imageOrSkip(ref: string, what: string, where: string, media: MediaImporter, out: Collector): Promise<number | null> {
   const id = ref === '' ? null : await media.get(ref)
-  if (id === null) out.skip(what, where, ref === '' ? 'the legacy page shows no image here' : `image ${ref} is missing or was refused by the media library`)
+  if (id === null) out.skip(what, where, ref === '' ? 'หน้าเว็บเดิมไม่ได้ระบุรูปตรงนี้' : `หาไฟล์รูป ${ref} ไม่เจอ หรือคลังรูปไม่รับไฟล์นี้`)
   return id === null ? null : dbId(id)
 }
