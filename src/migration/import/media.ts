@@ -14,8 +14,8 @@ const MIME_BY_EXTENSION: Record<string, string> = {
 
 /** Puts legacy image files into the media library, once per reference and once per identical file. */
 export class MediaImporter {
-  created = 0
-  reused = 0
+  private createdCount = 0
+  private reusedCount = 0
   readonly unsupported: Array<{ ref: string; reason: string }> = []
   private readonly missingLegacy = new Set<string>()
   private readonly missingWp = new Set<string>()
@@ -25,6 +25,14 @@ export class MediaImporter {
     private readonly payload: Payload,
     private readonly roots: { legacyRoot: string; wpUploadsRoot: string | null },
   ) {}
+
+  get created(): number {
+    return this.createdCount
+  }
+
+  get reused(): number {
+    return this.reusedCount
+  }
 
   get missingLegacyFiles(): string[] {
     return [...this.missingLegacy].sort()
@@ -64,7 +72,7 @@ export class MediaImporter {
       overrideAccess: true,
     })
     if (existing.docs.length > 0) {
-      this.reused += 1
+      this.reusedCount += 1
       return existing.docs[0].id
     }
 
@@ -75,7 +83,7 @@ export class MediaImporter {
         file: { data, mimetype, name, size: data.length },
         overrideAccess: true,
       })
-      this.created += 1
+      this.createdCount += 1
       return doc.id
     } catch (error) {
       if (error instanceof ValidationError || error instanceof FileUploadError) {

@@ -15,7 +15,8 @@ export const CONTENT_COLLECTIONS: CollectionSlug[] = [
 
 /** The database name of a connection string, or '' when there is none. */
 export function databaseName(databaseUrl: string | undefined): string {
-  const match = /\/([^/?#]+)(?:[?#].*)?$/.exec(databaseUrl ?? '')
+  // The name is the first path segment after the host; a URL without one has no readable name.
+  const match = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*\/([^/?#]+)/i.exec(databaseUrl ?? '')
   if (!match) return ''
   try {
     return decodeURIComponent(match[1])
@@ -33,17 +34,22 @@ export async function hasContent(payload: Payload): Promise<boolean> {
 }
 
 export async function assertCanWrite(payload: Payload, opts: { fresh: boolean; confirmWipe: string | null }): Promise<void> {
+  const name = databaseName(process.env.DATABASE_URL)
   if (!opts.fresh) {
     if (await hasContent(payload)) {
-      throw new MigrationError('content-exists', 'ฐานข้อมูลนี้มีเนื้อหาอยู่แล้ว จึงไม่นำเข้าซ้อนทับ (ใช้ --fresh เพื่อล้างก่อนนำเข้า)')
+      throw new MigrationError(
+        'content-exists',
+        `ฐานข้อมูล "${name}" มีเนื้อหาอยู่แล้ว จึงไม่นำเข้าซ้อนทับ (ใช้ --fresh เพื่อล้างก่อนนำเข้า)`,
+      )
     }
     return
   }
-  const name = databaseName(process.env.DATABASE_URL)
-  if (opts.confirmWipe !== name) {
+  if (name === '' || opts.confirmWipe !== name) {
     throw new MigrationError(
       'wipe-not-confirmed',
-      `การล้างเนื้อหาต้องยืนยันด้วย --confirm-wipe ตามด้วยชื่อฐานข้อมูลที่กำลังต่ออยู่ ซึ่งคือ "${name}"`,
+      name === ''
+        ? 'อ่านชื่อฐานข้อมูลที่กำลังต่ออยู่จาก DATABASE_URL ไม่ได้ จึงไม่ล้างเนื้อหา'
+        : `การล้างเนื้อหาต้องยืนยันด้วย --confirm-wipe ตามด้วยชื่อฐานข้อมูลที่กำลังต่ออยู่ ซึ่งคือ "${name}"`,
     )
   }
 }

@@ -48,6 +48,24 @@ describe('migration: write guard, content wipe and media importer', () => {
     await expect(assertCanWrite(payload, { fresh: true, confirmWipe: 'menubook' })).rejects.toThrow(/menubook_test/)
     await expect(assertCanWrite(payload, { fresh: true, confirmWipe: 'menubook_test' })).resolves.toBeUndefined()
   })
+  it('names the database when refusing to import on top of content', async () => {
+    await createBook(payload, 'main', { isRoot: true })
+    await expect(assertCanWrite(payload, { fresh: false, confirmWipe: null })).rejects.toThrow(/menubook_test/)
+  })
+  it('returns an empty name when the connection string has no database, never the credentials', () => {
+    expect(databaseName('postgres://u:secret@host:5432/')).toBe('')
+    expect(databaseName('postgres://u:secret@host:5432')).toBe('')
+    expect(databaseName('postgres://u:secret@host:5432?sslmode=require')).toBe('')
+  })
+  it('refuses a wipe when the database name cannot be read, even with an empty confirmation', async () => {
+    const original = process.env.DATABASE_URL
+    try {
+      process.env.DATABASE_URL = 'postgres://u:secret@host:5432/'
+      await expect(assertCanWrite(payload, { fresh: true, confirmWipe: '' })).rejects.toMatchObject({ code: 'wipe-not-confirmed' })
+    } finally {
+      process.env.DATABASE_URL = original
+    }
+  })
   it('wipes all content and media but keeps users', async () => {
     const admin = await createUser(payload, 'admin')
     const img = await uploadImage(payload, 'a.webp', await makeImage({ width: 600, height: 600, format: 'webp' }), 'image/webp')
