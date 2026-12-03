@@ -105,7 +105,7 @@ export function parseForm(html: string): LegacyForm {
 
 /** Reads only the desktop rules, which come before the first `@media`. */
 export function parseHotspotCss(css: string): Record<string, HotspotBox> {
-  const rules = cssRules(css.split('@media')[0])
+  const rules = cssRules(plainCss(css).split('@media')[0])
   const size = rules.get('.promotion-link-item')
   const boxes: Record<string, HotspotBox> = {}
   for (const [selector, declarations] of rules) {
@@ -122,12 +122,20 @@ export function parseHotspotCss(css: string): Record<string, HotspotBox> {
 }
 
 export function parseHomeBackgroundCss(css: string): string | null {
-  const declarations = cssRules(css).get('.bg-home')
+  const declarations = cssRules(plainCss(css)).get('.bg-home')
   const url = /url\(\s*(['"]?)(.*?)\1\s*\)/.exec(declarations?.['background-image'] ?? '')
   return url?.[2] || null
 }
 
-/** Selector to declarations; a later rule for the same selector overrides the properties it sets. */
+/**
+ * The stylesheet without comments and without `@charset` and `@import` statements, which `cssRules` would
+ * otherwise read as part of the selector that follows them.
+ */
+function plainCss(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@(?:charset|import)\b[^;]*;/gi, '')
+}
+
+/** Selector to declarations; a later rule for the same selector overrides the properties it sets. Expects `plainCss`. */
 function cssRules(css: string): Map<string, Record<string, string>> {
   const rules = new Map<string, Record<string, string>>()
   for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {

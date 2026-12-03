@@ -92,6 +92,15 @@ describe('legacy site: home, slides, position, form and css parsers', () => {
     expect(parseHomeBackgroundCss(read(fx.root, 'assets/css/home.css'))).toBe('../images/bg-home.jpg')
     expect(parseHomeBackgroundCss('.other { color: red }')).toBeNull()
   })
+  it('reads css rules that follow a comment', () => {
+    expect(parseHomeBackgroundCss('/* home page */\n.bg-home {\n  /* the picture */\n  background-image: url(../images/bg-home.jpg);\n}')).toBe('../images/bg-home.jpg')
+    const hotspots = '/* boxes; @media rules below are for tablets */\n.promotion-link-item { width: 282px; height: 282px; }\n/* back */\n.promotion-link-item.back { top: 1556px; left: 102px; }\n@media (max-width: 1199px) { .promotion-link-item.back { top: 1vw; } }'
+    expect(parseHotspotCss(hotspots)).toEqual({ back: { x: 102, y: 1556, width: 282, height: 282 } })
+  })
+  it('reads css rules that follow @charset and @import statements', () => {
+    expect(parseHomeBackgroundCss('@charset "UTF-8";\n@import url("fonts.css");\n.bg-home { background-image: url("../images/bg-home.jpg"); }')).toBe('../images/bg-home.jpg')
+    expect(parseHotspotCss('@charset "UTF-8";.promotion-link-item { width: 282px; height: 282px; }.promotion-link-item.back { top: 1556px; left: 102px; }')).toEqual({ back: { x: 102, y: 1556, width: 282, height: 282 } })
+  })
   it('reads an image whose attributes are in another order or have extras', () => {
     const html = '<section class="section-promotion"><div class="promotion-list"><div class="promotion-item"><img decoding="async" alt="x" src="a.webp"></div></div><div class="promotion-nav"></div></section>'
     expect(parseSlides(html).map((s) => s.image)).toEqual(['a.webp'])
