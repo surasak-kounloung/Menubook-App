@@ -1,12 +1,12 @@
 import fs from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { copyFile, mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { canonicalRef, resolveAsset } from '@/migration/assets'
 import { readLegacySite } from '@/migration/legacy/site'
-import { buildLegacyFixture, read, removeLastReviewItem, replaceInFile, writeIndex, type LegacyFixture } from '../helpers/legacyFixture'
+import { buildLegacyFixture, hideLastReviewItem, read, removeLastReviewItem, replaceInFile, writeIndex, type LegacyFixture } from '../helpers/legacyFixture'
 
 let tmp: string
 let fx: LegacyFixture
@@ -60,6 +60,18 @@ describe('legacy site: reading the whole site', () => {
   it('accepts per-language card images that are the same file content', () => {
     const { issues } = readLegacySite(fx.root)
     expect(issues.filter((i) => i.code === 'review-card-differs')).toEqual([])
+  })
+  it('stops when the local card files of a review differ in content between languages', async () => {
+    const cards = path.join(fx.root, 'picolaser', 'images', 'reviews', 'en')
+    await copyFile(path.join(cards, 'BA-thumbnail-2.jpg'), path.join(cards, 'BA-thumbnail-1.jpg'))
+    const fatal = readLegacySite(fx.root).issues.filter((i) => i.code === 'review-card-differs')
+    expect(fatal).toEqual([expect.objectContaining({ level: 'fatal', where: '/picolaser/en/reviews/', detail: expect.stringContaining('BA-thumbnail-1.jpg') })])
+  })
+  it('reports a review shown in one language and hidden in another as information only', async () => {
+    await hideLastReviewItem(fx.root, 'en/reviews/index.html')
+    const { issues } = readLegacySite(fx.root)
+    expect(issues.filter((i) => i.code === 'review-visibility-differs')).toEqual([expect.objectContaining({ level: 'info', where: '/en/reviews/', detail: expect.stringContaining('รีวิวลำดับที่ 5') })])
+    expect(issues.filter((i) => i.level === 'fatal')).toEqual([])
   })
   it('stops when a language has a different number of reviews', async () => {
     await removeLastReviewItem(fx.root, 'en/reviews/index.html')

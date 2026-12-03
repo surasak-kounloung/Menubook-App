@@ -57,11 +57,20 @@ export async function replaceInFile(root: string, relFile: string, from: string,
 
 /** Cuts the last shown review item out of a review page. */
 export async function removeLastReviewItem(root: string, relFile: string): Promise<void> {
+  await editLastReviewItem(root, relFile, () => '')
+}
+
+/** Comments out the last shown review item of a review page, as the legacy pages hide a review. */
+export async function hideLastReviewItem(root: string, relFile: string): Promise<void> {
+  await editLastReviewItem(root, relFile, (item) => `<!-- ${item} -->`)
+}
+
+async function editLastReviewItem(root: string, relFile: string, edit: (item: string) => string): Promise<void> {
   const file = path.join(root, relFile)
   const html = await readFile(file, 'utf8')
   const last = parse(html).querySelectorAll('.review-beforeafter-list > .review-beforeafter-item').at(-1)
   if (!last) throw new Error(`no review item in ${relFile}`)
-  await writeFile(file, html.slice(0, last.range[0]) + html.slice(last.range[1]))
+  await writeFile(file, html.slice(0, last.range[0]) + edit(html.slice(last.range[0], last.range[1])) + html.slice(last.range[1]))
 }
 
 // ---------------------------------------------------------------------------------------------

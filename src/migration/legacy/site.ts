@@ -246,7 +246,10 @@ function categoryCodeProblem(legacy: string): string | null {
   return null
 }
 
-/** Compares each language with the first one that has the page: item counts, then card images, then classes. */
+/**
+ * Compares each language with the first one that has the page: item counts, then card images, classes and whether
+ * the item is shown. The import takes classes and visibility from the first language, so those differences are information.
+ */
 function checkReviews(content: Localized<LegacyReviews>, urlPaths: Partial<Record<Locale, string>>, legacyRoot: string, issues: Issue[]): void {
   const locales = LOCALES.filter((locale) => content[locale])
   const baseLocale = locales[0]
@@ -266,6 +269,10 @@ function checkReviews(content: Localized<LegacyReviews>, urlPaths: Partial<Recor
       }
       if (baseItem.classes.join(' ') !== item.classes.join(' ')) {
         issues.push({ level: 'info', code: 'review-class-differs', where, detail: `รีวิวลำดับที่ ${index + 1}: class ในหน้าภาษา ${baseLocale} คือ "${baseItem.classes.join(' ')}" แต่ในหน้าภาษา ${locale} คือ "${item.classes.join(' ')}"` })
+      }
+      if (baseItem.visible !== item.visible) {
+        const state = (visible: boolean) => (visible ? 'แสดงอยู่' : 'ถูกซ่อนไว้ (อยู่ใน comment)')
+        issues.push({ level: 'info', code: 'review-visibility-differs', where, detail: `รีวิวลำดับที่ ${index + 1}: ในหน้าภาษา ${baseLocale} ${state(baseItem.visible)} แต่ในหน้าภาษา ${locale} ${state(item.visible)} ระบบใหม่ใช้ค่าของหน้าภาษา ${baseLocale} กับทุกภาษา` })
       }
     })
   }
