@@ -3,6 +3,7 @@ import type { CollectionConfig, NumberField } from 'payload'
 import { isStaff } from '@/access/roles'
 import { linkField } from '@/fields/link'
 import { pageFields } from '@/fields/page'
+import { pageInUseGuard } from '@/hooks/deleteGuards'
 import { uniquePageSlug } from '@/hooks/uniquePageSlug'
 
 const box = (name: string, label: string): NumberField => ({
@@ -20,7 +21,7 @@ export const SlidePages: CollectionConfig = {
   admin: { useAsTitle: 'slug', group: 'เนื้อหา' },
   versions: { maxPerDoc: 20 },
   access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff, readVersions: isStaff },
-  hooks: { beforeValidate: [uniquePageSlug('top-level')] },
+  hooks: { beforeValidate: [uniquePageSlug('top-level')], beforeDelete: [pageInUseGuard] },
   fields: [
     ...pageFields(),
     {

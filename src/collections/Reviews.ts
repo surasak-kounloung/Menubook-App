@@ -2,6 +2,8 @@ import type { CollectionConfig } from 'payload'
 
 import { isStaff } from '@/access/roles'
 
+import { categoriesOfSameBook } from './ReviewCategories'
+
 export const Reviews: CollectionConfig = {
   slug: 'reviews',
   labels: { singular: 'รีวิว', plural: 'รีวิว' },
@@ -11,7 +13,7 @@ export const Reviews: CollectionConfig = {
   fields: [
     { name: 'book', type: 'relationship', relationTo: 'books', required: true, index: true, label: 'สมุด' },
     { name: 'visible', type: 'checkbox', defaultValue: true, label: 'แสดง' },
-    { name: 'categories', type: 'relationship', relationTo: 'review-categories', hasMany: true, label: 'หมวด' },
+    { name: 'categories', type: 'relationship', relationTo: 'review-categories', hasMany: true, label: 'หมวด', filterOptions: categoriesOfSameBook },
     {
       name: 'tags',
       type: 'array',

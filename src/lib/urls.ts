@@ -44,6 +44,11 @@ export function parsePath(segments: string[], nonRootBookSlugs: string[]): Parse
   return { bookSlug, locale, pagePath: rest }
 }
 
+/** True for an absolute http(s) URL; rejects `javascript:`, `data:`, relative paths and the like. */
+export function isHttpUrl(value: unknown): value is string {
+  return typeof value === 'string' && /^https?:\/\//.test(value)
+}
+
 export function htmlLang(locale: Locale): 'th' | 'en' | 'zh' {
   return locale === 'cn' ? 'zh' : locale
 }

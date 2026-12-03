@@ -1,7 +1,7 @@
 import type { Payload } from 'payload'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { expectSlugError } from '../helpers/expectSlugError'
+import { expectFieldError, expectSlugError } from '../helpers/expectSlugError'
 import { makeImage, uploadImage } from '../helpers/images'
 import { createUser, getTestPayload, resetDb } from '../helpers/testPayload'
 
@@ -33,6 +33,29 @@ describe('books and site settings', () => {
     await payload.update({ collection: 'books', id: book.id, locale: 'en', data: { nav: [{ label: 'Home', link: { type: 'external', url: 'https://example.com' } }] } })
     expect((await payload.findByID({ collection: 'books', id: book.id, locale: 'th' })).nav).toHaveLength(2)
     expect((await payload.findByID({ collection: 'books', id: book.id, locale: 'en' })).nav).toHaveLength(1)
+  })
+  it('rejects an external link whose URL is not http or https', async () => {
+    await expectFieldError(
+      payload.create({ collection: 'books', data: { ...base, nav: [{ label: 'x', link: { type: 'external', url: 'javascript:alert(1)' } }] } }),
+      'nav.0.link.url',
+      'URL ต้องขึ้นต้นด้วย http:// หรือ https://',
+    )
+  })
+  it('rejects an internal link without a page', async () => {
+    await expectFieldError(
+      payload.create({ collection: 'books', data: { ...base, nav: [{ label: 'x', link: { type: 'internal' } }] } }),
+      'nav.0.link.page',
+      'ลิงก์ภายในต้องเลือกหน้าปลายทาง',
+    )
+  })
+  it('accepts an http, an https and an internal link', async () => {
+    const main = await payload.create({ collection: 'books', data: { name: 'หลัก', slug: 'main', isRoot: true, homeLayout: 'main' } })
+    const nav = [
+      { label: 'a', link: { type: 'external' as const, url: 'http://example.com/' } },
+      { label: 'b', link: { type: 'external' as const, url: 'https://example.com/p' } },
+      { label: 'c', link: { type: 'internal' as const, page: { relationTo: 'books' as const, value: main.id } } },
+    ]
+    expect((await payload.create({ collection: 'books', data: { ...base, nav } })).nav).toHaveLength(3)
   })
   it('links a menu button to another book home', async () => {
     const main = await payload.create({ collection: 'books', data: { name: 'หลัก', slug: 'main', isRoot: true, homeLayout: 'main' } })

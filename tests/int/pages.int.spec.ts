@@ -6,7 +6,7 @@ import type { Book, SlidePage } from '@/payload-types'
 
 import { makeImage, uploadImage } from '../helpers/images'
 import { omitsDefaults } from '../helpers/createData'
-import { expectSlugError } from '../helpers/expectSlugError'
+import { expectFieldError, expectSlugError } from '../helpers/expectSlugError'
 import { createBook, getTestPayload, resetDb } from '../helpers/testPayload'
 
 let payload: Payload
@@ -72,6 +72,29 @@ describe('slide, position and form pages', () => {
     const form = await payload.create({ collection: 'form-pages', locale: 'th', data: { book: cool.id, slug: 'evaluation-form', locales: ['th'], heading: 'แบบประเมิน', formActionUrl: 'https://docs.google.com/forms/u/0/d/e/x/formResponse', fields: [{ label: 'HN:', entryName: 'entry.657383325', type: 'text' }, { label: 'พนักงานด้านหน้า', entryName: 'entry.1891674279', type: 'select', options: [{ value: '1' }, { value: '2' }] }] } })
     expect(form.locales).toEqual(['th'])
     expect(form.fields![1].options).toHaveLength(2)
+  })
+  it('accepts only an http or https form target', async () => {
+    await expectFieldError(
+      payload.create({ collection: 'form-pages', data: { book: cool.id, slug: 'evaluation-form', locales: ['th'], formActionUrl: 'javascript:alert(1)' } }),
+      'formActionUrl',
+      'URL ต้องขึ้นต้นด้วย http:// หรือ https://',
+    )
+    const form = await payload.create({ collection: 'form-pages', data: { book: cool.id, slug: 'evaluation-form', locales: ['th'], formActionUrl: 'http://example.com/form' } })
+    expect(form.formActionUrl).toBe('http://example.com/form')
+  })
+  it('rejects a hotspot without a page and accepts one with a page', async () => {
+    const pos = await payload.create({ collection: 'position-pages', data: { locales: ALL, book: cool.id, slug: 'armpits' } })
+    const box = { x: 0, y: 0, width: 10, height: 10 }
+    await expectFieldError(
+      payload.create({ collection: 'slide-pages', data: { locales: ALL, book: cool.id, slug: 'knowledge', slides: [{ hotspots: [{ link: { type: 'internal' }, ...box }] }] } }),
+      'slides.0.hotspots.0.link.page',
+      'ลิงก์ภายในต้องเลือกหน้าปลายทาง',
+    )
+    const page = await payload.create({
+      collection: 'slide-pages',
+      data: { locales: ALL, book: cool.id, slug: 'knowledge', slides: [{ hotspots: [{ link: { type: 'internal', page: { relationTo: 'position-pages', value: pos.id } }, ...box }] }] },
+    })
+    expect(page.slides![0].hotspots).toHaveLength(1)
   })
   it('keeps a version history for slide pages', async () => {
     const page = await payload.create({ collection: 'slide-pages', data: { locales: ALL, book: cool.id, slug: 'promotion' } })

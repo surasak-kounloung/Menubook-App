@@ -63,9 +63,9 @@ describe('resolvePage', () => {
       collection: 'books',
       id: mainId,
       locale: 'th',
-      data: { nav: [{ label: 'โปรโมชัน' }], home: { background: image.id } },
+      data: { nav: [{ label: 'โปรโมชัน', link: { type: 'external', url: 'https://example.com/' } }], home: { background: image.id } },
     })
-    await payload.update({ collection: 'books', id: mainId, locale: 'en', data: { nav: [{ label: 'Promotion' }] } })
+    await payload.update({ collection: 'books', id: mainId, locale: 'en', data: { nav: [{ label: 'Promotion', link: { type: 'external', url: 'https://example.com/' } }] } })
 
     const labels = async (...segments: string[]) => {
       const page = await resolvePage(payload, segments)

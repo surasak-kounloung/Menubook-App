@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { isStaff } from '@/access/roles'
 import { pageFields } from '@/fields/page'
+import { pageInUseGuard } from '@/hooks/deleteGuards'
 import { uniquePageSlug } from '@/hooks/uniquePageSlug'
 
 export const PositionPages: CollectionConfig = {
@@ -9,6 +10,6 @@ export const PositionPages: CollectionConfig = {
   labels: { singular: 'หน้าตำแหน่ง', plural: 'หน้าตำแหน่ง' },
   admin: { useAsTitle: 'slug', group: 'เนื้อหา' },
   access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
-  hooks: { beforeValidate: [uniquePageSlug('position')] },
+  hooks: { beforeValidate: [uniquePageSlug('position')], beforeDelete: [pageInUseGuard] },
   fields: [...pageFields(), { name: 'image', type: 'upload', relationTo: 'media', localized: true, label: 'รูป' }],
 }

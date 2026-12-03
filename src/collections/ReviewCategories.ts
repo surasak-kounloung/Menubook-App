@@ -1,9 +1,18 @@
-import { ValidationError, type CollectionBeforeValidateHook, type CollectionConfig } from 'payload'
+import { ValidationError, type CollectionBeforeValidateHook, type CollectionConfig, type FilterOptions } from 'payload'
 
 import { isStaff } from '@/access/roles'
 import { categoryInUseGuard } from '@/hooks/deleteGuards'
 import { toId } from '@/lib/ids'
 import { SLUG_PATTERN } from '@/lib/urls'
+
+/**
+ * For category pickers: offers and accepts only categories of the edited document's own book.
+ * Everything is offered while no book is known (the list view's filter, a form before the book is chosen).
+ */
+export const categoriesOfSameBook: FilterOptions = ({ data }) => {
+  const bookId = toId(data?.book)
+  return bookId === undefined ? true : { book: { equals: bookId } }
+}
 
 /** A category code identifies the category inside its book, so it may not repeat there. */
 const uniqueCodeInBook: CollectionBeforeValidateHook = async ({ data, originalDoc, req, operation }) => {

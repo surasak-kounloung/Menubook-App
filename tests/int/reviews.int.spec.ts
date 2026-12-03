@@ -10,6 +10,8 @@ import { createBook, getTestPayload, resetDb } from '../helpers/testPayload'
 let payload: Payload
 let main: Book
 
+const THAI = /[฀-๿]/
+
 describe('reviews, review categories and review pages', () => {
   beforeAll(async () => {
     payload = await getTestPayload()
@@ -68,6 +70,21 @@ describe('reviews, review categories and review pages', () => {
     const read = await payload.findByID({ collection: 'review-pages', id: page.id, depth: 0 })
     expect(read.filterGroups![0].categories).toEqual([b.id, a.id])
     expect(read.filterGroups![0].twoColumn).toBe(true)
+  })
+
+  it('rejects a category of another book in a review and in a filter group', async () => {
+    const other = await createBook(payload, 'picolaser')
+    const foreign = await payload.create({ collection: 'review-categories', data: { book: other.id, code: 'laser', label: 'เลเซอร์' } })
+    const own = await payload.create({ collection: 'review-categories', data: { book: main.id, code: 'filler', label: 'ฟิลเลอร์' } })
+    const card = await uploadImage(payload, 'c.jpg', await makeImage({ width: 700, height: 700, format: 'jpeg' }), 'image/jpeg')
+    await expectFieldError(payload.create({ collection: 'reviews', data: { book: main.id, cardImage: card.id, categories: [foreign.id] } }), 'categories', THAI)
+    await expectFieldError(
+      payload.create({ collection: 'review-pages', data: { book: main.id, slug: 'reviews', locales: ['th', 'en', 'cn'], filterGroups: [{ categories: [own.id, foreign.id], twoColumn: false }] } }),
+      'filterGroups.0.categories',
+      THAI,
+    )
+    const review = await payload.create({ collection: 'reviews', data: { book: main.id, cardImage: card.id, categories: [own.id] } })
+    expect(review.categories).toHaveLength(1)
   })
 
   it('shares the top-level slug space with slide pages and can be a link target', async () => {
