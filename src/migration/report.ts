@@ -92,7 +92,7 @@ export function formatReport(report: ImportReport): string {
     `แบบ: ${report.dryRun ? 'ทดลองรัน (dry run) ตรวจไฟล์อย่างเดียว ไม่เขียนฐานข้อมูล' : 'นำเข้าจริง'}`,
     `เว็บเดิม: ${report.legacyRoot}`,
     `สำเนา WordPress uploads: ${report.wpUploadsRoot ?? 'ไม่ได้ระบุ (รูปจาก WordPress ทุกรูปนับเป็นไฟล์ที่ขาด)'}`,
-    `ผล: ${report.ok ? 'เรียบร้อย' : 'หยุดโดยไม่อ่านและไม่เขียนฐานข้อมูล เพราะพบปัญหาร้ายแรงในข้อมูลเว็บเดิม (ดูหัวข้อปัญหาที่พบ)'}`,
+    `ผล: ${verdict(report)}`,
     '',
     `หน้าเดิม: ${report.pages.length} หน้า`,
   ]
@@ -114,6 +114,21 @@ export function formatReport(report: ImportReport): string {
   lines.push('', ...listLines('ไฟล์รูปที่หาไม่เจอในสำเนา WordPress uploads', report.missingWpFiles, 'ไฟล์'))
   lines.push('', ...skippedLines(report.skipped))
   return lines.join('\n')
+}
+
+/**
+ * Whether the run is good enough for the switch-over: only a complete run says so. A run with missing image files
+ * or skipped entries still exits 0 without `--strict`, so this line is what tells the person it is not complete.
+ */
+function verdict(report: ImportReport): string {
+  if (!report.ok) return 'หยุดโดยไม่อ่านและไม่เขียนฐานข้อมูล เพราะพบปัญหาร้ายแรงในข้อมูลเว็บเดิม (ดูหัวข้อปัญหาที่พบ)'
+  const missing = report.missingLegacyFiles.length + report.missingWpFiles.length
+  if (report.dryRun) {
+    return missing === 0 ? 'ตรวจแล้ว ไฟล์รูปครบ พร้อมนำเข้าจริง' : `ตรวจแล้ว ยังขาดไฟล์รูป ${missing} ไฟล์ (ต้องคัดลอกให้ครบก่อนนำเข้าจริงในวันย้ายระบบ)`
+  }
+  const skipped = report.skipped.length
+  if (skipped === 0 && missing === 0) return 'เรียบร้อย นำเข้าครบทุกรายการ'
+  return `นำเข้าเสร็จแต่ยังไม่ครบ — ข้าม ${skipped} รายการ ขาดไฟล์รูป ${missing} ไฟล์ (ยังไม่พร้อมสำหรับวันย้ายระบบ)`
 }
 
 function issueLines(issues: Issue[]): string[] {

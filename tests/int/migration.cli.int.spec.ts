@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
 import { exitCodeFor, main, parseArgs, writeReportFiles } from '@/migration/cli'
 import { MigrationError } from '@/migration/import/errors'
-import type { ImportReport } from '@/migration/report'
+import { formatReport, type ImportReport } from '@/migration/report'
 import { buildLegacyFixture } from '../helpers/legacyFixture'
 
 /** Holds the fake legacy site and the report folder of the command run. */
@@ -87,6 +87,18 @@ it('chooses the exit code', () => {
   expect(exitCodeFor(sampleReport({ missingWpFiles: ['x'] }), true)).toBe(2)
   expect(exitCodeFor(sampleReport({ skipped: [{ what: 'slide', where: '/', reason: 'r' }] }), true)).toBe(2)
   expect(exitCodeFor(sampleReport({}), true)).toBe(0)
+})
+const SKIP = { what: 'slide', where: '/promotion/', reason: 'r' }
+it.each<[string, Partial<ImportReport>, string]>([
+  ['a dry run that finds every image file', { dryRun: true }, 'ผล: ตรวจแล้ว ไฟล์รูปครบ พร้อมนำเข้าจริง'],
+  ['a dry run with missing image files', { dryRun: true, missingLegacyFiles: ['a.webp'], missingWpFiles: ['2024/04/b.jpg', '2024/04/c.jpg'] }, 'ผล: ตรวจแล้ว ยังขาดไฟล์รูป 3 ไฟล์ (ต้องคัดลอกให้ครบก่อนนำเข้าจริงในวันย้ายระบบ)'],
+  ['a complete real run', { dryRun: false }, 'ผล: เรียบร้อย นำเข้าครบทุกรายการ'],
+  ['a real run with skipped entries', { dryRun: false, skipped: [SKIP, SKIP] }, 'ผล: นำเข้าเสร็จแต่ยังไม่ครบ — ข้าม 2 รายการ ขาดไฟล์รูป 0 ไฟล์ (ยังไม่พร้อมสำหรับวันย้ายระบบ)'],
+  ['a real run with missing image files', { dryRun: false, missingLegacyFiles: ['a.webp'], missingWpFiles: ['2024/04/b.jpg'], skipped: [SKIP] }, 'ผล: นำเข้าเสร็จแต่ยังไม่ครบ — ข้าม 1 รายการ ขาดไฟล์รูป 2 ไฟล์ (ยังไม่พร้อมสำหรับวันย้ายระบบ)'],
+  ['a stop on fatal legacy data', { ok: false, dryRun: false, missingWpFiles: ['2024/04/b.jpg'] }, 'ผล: หยุดโดยไม่อ่านและไม่เขียนฐานข้อมูล เพราะพบปัญหาร้ายแรงในข้อมูลเว็บเดิม (ดูหัวข้อปัญหาที่พบ)'],
+])('states the outcome of %s', (_, over, verdict) => {
+  const lines = formatReport(sampleReport(over)).split('\n')
+  expect(lines.filter((line) => line.startsWith('ผล:'))).toEqual([verdict])
 })
 it('runs end to end as a command in dry-run mode', async () => {
   const fx = await buildLegacyFixture(tmp)
