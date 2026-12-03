@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { anyone, isStaff } from '@/access/roles'
+import { isStaff } from '@/access/roles'
 import { mediaInUseGuard } from '@/hooks/deleteGuards'
 import { hashedFilename } from '@/lib/hashedFilename'
 import { mediaDir } from '@/lib/mediaDir'
@@ -15,8 +15,9 @@ export const Media: CollectionConfig = {
   slug: 'media',
   labels: { singular: 'รูปภาพ', plural: 'รูปภาพ' },
   admin: { group: 'คลังรูป' },
+  // Public pages get the files from the /media route handler; the documents themselves are for staff.
   access: {
-    read: anyone,
+    read: isStaff,
     create: isStaff,
     update: isStaff,
     delete: isStaff,
@@ -42,6 +43,12 @@ export const Media: CollectionConfig = {
     staticDir: mediaDir(),
     mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
     adminThumbnail: 'thumb',
+    // Cropping or moving the focal point would rewrite the files under the same hashed name,
+    // and /media serves them as immutable: a changed picture must come in as a new upload.
+    crop: false,
+    focalPoint: false,
+    // Files come from the editor's own device only; the server never fetches a URL.
+    pasteURL: false,
     imageSizes: [
       { name: 'slide', generateImageName: sizeFilename, width: 1200, withoutEnlargement: true, formatOptions: webp(90) },
       { name: 'thumb', generateImageName: sizeFilename, width: 600, withoutEnlargement: true, formatOptions: webp(80) },

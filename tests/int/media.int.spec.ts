@@ -1,13 +1,15 @@
 import fs from 'fs'
 import path from 'path'
-import type { Payload } from 'payload'
+import { Forbidden, type Payload } from 'payload'
 import sharp from 'sharp'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { hashedFilename } from '@/lib/hashedFilename'
 import { pickImage } from '@/lib/mediaUrl'
+import type { Media } from '@/payload-types'
+import { expectApiError } from '../helpers/expectApiError'
 import { makeImage, uploadImage } from '../helpers/images'
-import { getTestPayload, resetDb } from '../helpers/testPayload'
+import { createUser, getTestPayload, resetDb } from '../helpers/testPayload'
 
 let payload: Payload
 const dir = () => path.resolve(process.env.MEDIA_DIR!)
@@ -68,10 +70,38 @@ describe('media library', () => {
   it('rejects a gif', async () => {
     await expect(uploadImage(payload, 'anim.gif', await makeImage({ width: 100, height: 100, format: 'gif' }), 'image/gif')).rejects.toThrow()
   })
-  it('limits uploads to 20MB and lets anyone read media', async () => {
+  it('limits uploads to 20MB and lets only staff read media documents', async () => {
     expect(payload.config.upload.limits?.fileSize).toBe(20 * 1024 * 1024)
     await uploadImage(payload, 'public.webp', await makeImage({ width: 600, height: 600, format: 'webp' }), 'image/webp')
-    expect((await payload.find({ collection: 'media', overrideAccess: false })).totalDocs).toBe(1)
+    await expect(payload.find({ collection: 'media', overrideAccess: false })).rejects.toBeInstanceOf(Forbidden)
+    const editor = await createUser(payload, 'editor')
+    expect((await payload.find({ collection: 'media', overrideAccess: false, user: editor })).totalDocs).toBe(1)
+  })
+  it('turns off the admin crop and focal-point tools', () => {
+    expect(payload.collections.media.config.upload.crop).toBe(false)
+    expect(payload.collections.media.config.upload.focalPoint).toBe(false)
+  })
+  it('gives a replaced file a new hashed name and removes the old files', async () => {
+    const names = (doc: Media) => [doc.filename, doc.sizes?.slide?.filename, doc.sizes?.thumb?.filename, doc.sizes?.card?.filename]
+    const before = await uploadImage(payload, 'swap.jpg', await makeImage({ width: 2400, height: 2400, format: 'jpeg', seed: 1 }), 'image/jpeg')
+    const data = await makeImage({ width: 2400, height: 2400, format: 'jpeg', seed: 2 })
+    const after = await payload.update({ collection: 'media', id: before.id, data: {}, file: { data, mimetype: 'image/jpeg', name: 'swap.jpg', size: data.length } })
+    expect(after.filename).toMatch(/^swap-[0-9a-f]{8}\.jpg$/)
+    for (const [index, name] of names(after).entries()) {
+      expect(name).toBeTruthy()
+      expect(name).not.toBe(names(before)[index])
+      expect(fs.existsSync(path.join(dir(), name!))).toBe(true)
+    }
+    for (const name of names(before)) expect(fs.existsSync(path.join(dir(), name!))).toBe(false)
+  })
+  it('never fetches an upload from a URL', async () => {
+    const editor = await createUser(payload, 'editor')
+    await expectApiError(
+      payload.create({ collection: 'media', data: { url: 'http://127.0.0.1:9/remote.jpg', filename: 'remote.jpg' }, user: editor, overrideAccess: false }),
+      400,
+      'disabled',
+    )
+    expect(payload.collections.media.config.upload.pasteURL).toBe(false)
   })
   it('returns null for a missing image', () => {
     expect(pickImage(null, 'slide')).toBeNull()

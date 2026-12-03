@@ -73,6 +73,10 @@ test('the media URL cannot reach files outside the media folder', async ({ reque
     expect([400, 404]).toContain(res.status())
   }
 })
+test('media documents are staff-only in the API while /media/ still serves the files', async ({ request }) => {
+  expect([401, 403]).toContain((await get(request, '/api/media')).status())
+  expect((await get(request, '/media/' + encodeURIComponent(files.thaiFilename))).status()).toBe(200)
+})
 test('a missing image answers exactly 404', async ({ request }) => {
   expect((await get(request, '/media/missing.webp')).status()).toBe(404)
 })
