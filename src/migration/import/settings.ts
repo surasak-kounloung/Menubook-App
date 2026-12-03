@@ -25,7 +25,7 @@ export async function importSettings(payload: Payload, site: LegacySite, media: 
   for (const [field, label, ref] of fields) {
     if (ref === null) continue
     const id = await media.get(ref)
-    if (id === null) out.skip('site-image', HEAD_PAGE, `${label} (${field}): หาไฟล์รูป ${ref} ไม่เจอ หรือคลังรูปไม่รับไฟล์นี้`)
+    if (id === null) out.skip('site-image', HEAD_PAGE, `${label} (${field}): ${media.failureOf(ref)}`)
     else images[field] = dbId(id)
   }
 

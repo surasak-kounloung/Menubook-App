@@ -3,10 +3,12 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { Payload } from 'payload'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { imageOrSkip } from '@/migration/import/books'
 import { assertCanWrite, CONTENT_COLLECTIONS, databaseName, wipeContent } from '@/migration/import/guard'
 import { MediaImporter } from '@/migration/import/media'
+import { Collector } from '@/migration/report'
 import { makeImage, uploadImage } from '../helpers/images'
 import { buildLegacyFixture, type LegacyFixture } from '../helpers/legacyFixture'
 import { createBook, createUser, getTestPayload, resetDb } from '../helpers/testPayload'
@@ -119,4 +121,36 @@ describe('migration: write guard, content wipe and media importer', () => {
     expect(await media.get('assets/images/anim.gif')).toBeNull()
     expect(media.unsupported[0].ref).toBe('assets/images/anim.gif')
   })
+  it('reports a .jpg that holds GIF bytes as refused by the media library, with its own message after a Thai prefix', async () => {
+    await writeFile(path.join(fx.root, 'assets/images/fake.jpg'), await makeImage({ width: 1, height: 1, format: 'gif' }))
+    const media = new MediaImporter(payload, { legacyRoot: fx.root, wpUploadsRoot: null })
+    expect(await quietly(() => media.get('assets/images/fake.jpg'))).toBeNull()
+    expect(media.unsupported).toEqual([{ ref: 'assets/images/fake.jpg', reason: expect.stringMatching(/^[ก-๙].*Invalid MIME type: image\/gif/) }])
+    expect((await payload.count({ collection: 'media' })).totalDocs).toBe(0)
+  })
+  it('says in the skipped list whether an image was not found or refused by the media library', async () => {
+    await writeFile(path.join(fx.root, 'assets/images/fake.jpg'), await makeImage({ width: 1, height: 1, format: 'gif' }))
+    const media = new MediaImporter(payload, { legacyRoot: fx.root, wpUploadsRoot: null })
+    const out = new Collector()
+    expect(await imageOrSkip('assets/images/th/promotion/gone.webp', 'slide', '/promotion/', media, out)).toBeNull()
+    expect(await quietly(() => imageOrSkip('assets/images/fake.jpg', 'slide', '/promotion/', media, out))).toBeNull()
+    const [missing, refused] = out.skipped.map((entry) => entry.reason)
+    expect(missing).toContain('assets/images/th/promotion/gone.webp')
+    expect(missing).toContain('ไม่เจอ')
+    expect(missing).not.toContain('คลังรูป')
+    expect(refused).toContain('assets/images/fake.jpg')
+    expect(refused).toContain('คลังรูปไม่รับไฟล์นี้')
+    expect(refused).toContain('Invalid MIME type: image/gif')
+    expect(refused).not.toContain('ไม่เจอ')
+  })
 })
+
+/** Runs `action` with Payload's error log silenced: the media library logs every file it refuses. */
+async function quietly<T>(action: () => Promise<T>): Promise<T> {
+  const log = vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined)
+  try {
+    return await action()
+  } finally {
+    log.mockRestore()
+  }
+}

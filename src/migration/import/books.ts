@@ -91,9 +91,9 @@ export async function importBookLinks(payload: Payload, site: LegacySite, media:
   }
 }
 
-/** The media id of a legacy image, or null after recording why it was skipped. */
+/** The media id of a legacy image, or null after recording why it was skipped (no image, file not found, or refused). */
 export async function imageOrSkip(ref: string, what: string, where: string, media: MediaImporter, out: Collector): Promise<number | null> {
   const id = ref === '' ? null : await media.get(ref)
-  if (id === null) out.skip(what, where, ref === '' ? 'หน้าเว็บเดิมไม่ได้ระบุรูปตรงนี้' : `หาไฟล์รูป ${ref} ไม่เจอ หรือคลังรูปไม่รับไฟล์นี้`)
+  if (id === null) out.skip(what, where, ref === '' ? 'หน้าเว็บเดิมไม่ได้ระบุรูปตรงนี้' : media.failureOf(ref))
   return id === null ? null : dbId(id)
 }

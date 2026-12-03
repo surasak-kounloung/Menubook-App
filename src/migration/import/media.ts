@@ -4,6 +4,7 @@ import { FileUploadError, ValidationError, type Payload } from 'payload'
 
 import { hashedFilename } from '@/lib/hashedFilename'
 import { resolveAsset } from '@/migration/assets'
+import { payloadMessages } from './errors'
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -24,6 +25,8 @@ export class MediaImporter {
   private readonly missingLegacy = new Set<string>()
   private readonly missingWp = new Set<string>()
   private readonly cache = new Map<string, number | string | null>()
+  /** Why `get` gave null for a reference, for the list of skipped entries. */
+  private readonly failures = new Map<string, string>()
 
   constructor(
     private readonly payload: Payload,
@@ -54,11 +57,19 @@ export class MediaImporter {
     return id
   }
 
+  /** After `get(ref)` gave null: in Thai, whether the file was not found, or why it cannot be used (what the media library said). */
+  failureOf(ref: string): string {
+    return this.failures.get(ref) ?? `ไม่ได้นำเข้ารูป ${ref}`
+  }
+
   private async importRef(ref: string): Promise<number | string | null> {
     const asset = resolveAsset(ref, this.roots)
     if (asset.kind === 'unsupported') return this.reject(ref, asset.reason)
     if (!asset.exists) {
       ;(asset.source === 'legacy' ? this.missingLegacy : this.missingWp).add(asset.listPath)
+      const place =
+        asset.source === 'legacy' ? 'ในโฟลเดอร์เว็บเดิม' : this.roots.wpUploadsRoot === null ? ' (ไม่ได้ระบุ --wp-uploads)' : 'ในสำเนา WordPress uploads'
+      this.failures.set(ref, `หาไฟล์รูป ${ref} ไม่เจอ${place}`)
       return null
     }
 
@@ -91,7 +102,8 @@ export class MediaImporter {
       return doc.id
     } catch (error) {
       if (error instanceof ValidationError || error instanceof FileUploadError) {
-        return this.reject(ref, `คลังรูปไม่รับไฟล์นี้: ${error.message}`)
+        const messages = payloadMessages(error)
+        return this.reject(ref, `คลังรูปไม่รับไฟล์นี้: ${messages.length > 0 ? messages.join('; ') : error.message}`)
       }
       throw error
     }
@@ -99,6 +111,7 @@ export class MediaImporter {
 
   private reject(ref: string, reason: string): null {
     this.unsupported.push({ ref, reason })
+    this.failures.set(ref, `ใช้รูป ${ref} ไม่ได้: ${reason}`)
     return null
   }
 }
