@@ -37,6 +37,12 @@ describe('legacy site: reading the whole site', () => {
     expect(resolveAsset('../outside.png', roots).kind).toBe('unsupported')
     expect(resolveAsset('https://www.example.com/wp-content/uploads/../../secret.jpg', roots).kind).toBe('unsupported')
   })
+  it('refuses an image reference with a backslash, which Windows would read as a folder separator', () => {
+    const roots = { legacyRoot: fx.root, wpUploadsRoot: fx.wpUploads }
+    expect(resolveAsset('a\\..\\..\\x.png', roots)).toMatchObject({ kind: 'unsupported', reason: expect.stringContaining('a\\..\\..\\x.png') })
+    expect(resolveAsset('assets\\images\\logo-vsq.png', roots).kind).toBe('unsupported')
+    expect(resolveAsset('https://www.example.com/wp-content/uploads/2024%5C..%5C..%5Cx.jpg', roots).kind).toBe('unsupported')
+  })
   it('reads the whole fixture site', () => {
     const { site, issues } = readLegacySite(fx.root)
     expect(issues.filter((i) => i.level === 'fatal')).toEqual([])
