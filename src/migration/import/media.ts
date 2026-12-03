@@ -4,7 +4,7 @@ import { FileUploadError, ValidationError, type Payload } from 'payload'
 
 import { hashedFilename } from '@/lib/hashedFilename'
 import { resolveAsset } from '@/migration/assets'
-import { payloadMessages } from './errors'
+import { payloadFieldErrors } from './errors'
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -102,7 +102,7 @@ export class MediaImporter {
       return doc.id
     } catch (error) {
       if (error instanceof ValidationError || error instanceof FileUploadError) {
-        const messages = payloadMessages(error)
+        const messages = payloadFieldErrors(error).map(({ message }) => message)
         return this.reject(ref, `คลังรูปไม่รับไฟล์นี้: ${messages.length > 0 ? messages.join('; ') : error.message}`)
       }
       throw error

@@ -1,15 +1,19 @@
-import { mkdir, stat, writeFile } from 'node:fs/promises'
+import { mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { getPayload } from 'payload'
 
 import config from '@/payload.config'
-import { MigrationError, type MigrationErrorCode } from './import/errors'
+import { MigrationError, payloadFieldErrors, WriteFailedError, type MigrationErrorCode } from './import/errors'
+import { databaseName } from './import/guard'
 import { runImport, type ImportOptions } from './import/runImport'
 import { formatReport, type ImportReport } from './report'
 
 export type CliArgs = ImportOptions & { reportDir: string; strict: boolean }
 
 const DEFAULT_REPORT_DIR = '.tmp/migration'
+
+/** The files a run writes into the report folder. */
+const REPORT_FILES = ['report.json', 'report.txt', 'missing-legacy-files.txt', 'missing-wp-uploads.txt'] as const
 
 const VALUE_FLAGS = ['--legacy', '--wp-uploads', '--confirm-wipe', '--report-dir']
 const SWITCHES = ['--fresh', '--dry-run', '--strict']
@@ -70,16 +74,16 @@ function pathList(paths: string[]): string {
 /** Writes the full report, its summary and the two missing-file lists into `reportDir`; returns the paths written. */
 export async function writeReportFiles(report: ImportReport, reportDir: string): Promise<string[]> {
   await mkdir(reportDir, { recursive: true })
-  const contents: Array<[string, string]> = [
-    ['report.json', `${JSON.stringify(report, null, 2)}\n`],
-    ['report.txt', `${formatReport(report)}\n`],
-    ['missing-legacy-files.txt', pathList(report.missingLegacyFiles)],
-    ['missing-wp-uploads.txt', pathList(report.missingWpFiles)],
-  ]
+  const contents: Record<(typeof REPORT_FILES)[number], string> = {
+    'report.json': `${JSON.stringify(report, null, 2)}\n`,
+    'report.txt': `${formatReport(report)}\n`,
+    'missing-legacy-files.txt': pathList(report.missingLegacyFiles),
+    'missing-wp-uploads.txt': pathList(report.missingWpFiles),
+  }
   const written: string[] = []
-  for (const [name, content] of contents) {
+  for (const name of REPORT_FILES) {
     const file = path.join(reportDir, name)
-    await writeFile(file, content, 'utf8')
+    await writeFile(file, contents[name], 'utf8')
     written.push(file)
   }
   return written
@@ -114,19 +118,97 @@ async function prepareFolders(args: CliArgs): Promise<void> {
   try {
     await mkdir(args.reportDir, { recursive: true })
   } catch (error) {
-    const reason = error instanceof Error && 'code' in error ? String(error.code) : String(error)
-    throw argumentError(`สร้างโฟลเดอร์รายงาน "${args.reportDir}" ไม่ได้ (${reason}): --report-dir ต้องเป็นโฟลเดอร์ที่สร้างและเขียนได้`)
+    throw argumentError(`สร้างโฟลเดอร์รายงาน "${args.reportDir}" ไม่ได้ (${errorCode(error)}): --report-dir ต้องเป็นโฟลเดอร์ที่สร้างและเขียนได้`)
   }
 }
 
-/** Everything the command does; returns its exit code. A `MigrationError` is printed; any other error is thrown on. */
+function errorCode(error: unknown): string {
+  return error instanceof Error && 'code' in error ? String(error.code) : String(error)
+}
+
+/**
+ * Deletes the report files of an earlier run (those files only, never the folder or anything else in it), so that
+ * a run that stops later cannot leave an older report looking like its own.
+ */
+async function removeOldReportFiles(reportDir: string): Promise<void> {
+  for (const name of REPORT_FILES) {
+    const file = path.join(reportDir, name)
+    try {
+      await rm(file, { force: true })
+    } catch (error) {
+      throw argumentError(`ลบไฟล์รายงานของครั้งก่อน "${file}" ไม่ได้ (${errorCode(error)}): --report-dir ต้องเป็นโฟลเดอร์ที่สร้างและเขียนได้`)
+    }
+  }
+}
+
+/** A command-line argument as it can be pasted back into a shell. */
+function shellArg(value: string): string {
+  return /^[\w.:/\\-]+$/.test(value) ? value : `"${value}"`
+}
+
+/**
+ * The Thai message for an error the import did not expect: the database (by name, never its URL), whether it may now
+ * hold part of the import, and the command that runs it again from a clean state with the same folders.
+ */
+export function failureMessage({
+  database,
+  writeStarted,
+  args,
+}: {
+  database: string
+  writeStarted: boolean
+  args: Pick<CliArgs, 'legacyRoot' | 'wpUploadsRoot' | 'dryRun'>
+}): string {
+  const shown = database === '' ? '(อ่านชื่อจาก DATABASE_URL ไม่ได้)' : `"${database}"`
+  const folders = ['--legacy', shellArg(args.legacyRoot), ...(args.wpUploadsRoot === null ? [] : ['--wp-uploads', shellArg(args.wpUploadsRoot)])]
+  const again = args.dryRun ? ['--dry-run'] : ['--fresh', '--confirm-wipe', database === '' ? '<ชื่อฐานข้อมูล>' : shellArg(database)]
+  return [
+    `การนำเข้าหยุดกลางคันเพราะเกิดข้อผิดพลาดที่ไม่คาดไว้ (ฐานข้อมูล ${shown})`,
+    writeStarted
+      ? `ฐานข้อมูล ${shown} อาจมีเนื้อหาจากการนำเข้าครั้งนี้เพียงบางส่วน เพราะข้อผิดพลาดเกิดหลังเริ่มเขียนฐานข้อมูลแล้ว อย่าใช้ฐานข้อมูลนี้จนกว่าจะนำเข้าใหม่สำเร็จ`
+      : `ยังไม่ได้เขียนอะไรลงฐานข้อมูล ${shown} เพราะข้อผิดพลาดเกิดก่อนเริ่มเขียน`,
+    args.dryRun
+      ? 'แก้สาเหตุตามข้อผิดพลาดด้านล่าง แล้วรันใหม่ด้วยคำสั่งนี้:'
+      : 'แก้สาเหตุตามข้อผิดพลาดด้านล่าง แล้วรันใหม่ด้วยคำสั่งนี้ (ล้างเนื้อหาในฐานข้อมูลนี้แล้วนำเข้าใหม่ทั้งหมด):',
+    `  npm run migrate:legacy -- ${[...folders, ...again].join(' ')}`,
+  ].join('\n')
+}
+
+/** The error as a person can pass it on: its stack, then what Payload said about each refused field. */
+function errorText(error: unknown): string {
+  const head = error instanceof Error ? (error.stack ?? `${error.name}: ${error.message}`) : String(error)
+  return [head, ...payloadFieldErrors(error).map(({ path: field, message }) => `  ${field}: ${message}`)].join('\n')
+}
+
+/** Prints the message of an unexpected import error, writes it with the error itself to report.txt, and gives exit code 1. */
+async function reportFailure(error: unknown, args: CliArgs): Promise<1> {
+  const cause = error instanceof WriteFailedError ? error.cause : error
+  const message = failureMessage({ database: databaseName(process.env.DATABASE_URL), writeStarted: error instanceof WriteFailedError, args })
+  const file = path.join(args.reportDir, 'report.txt')
+  await writeFile(file, `${message}\n\nข้อผิดพลาด:\n${errorText(cause)}\n`, 'utf8')
+  const summary = [cause instanceof Error ? cause.message : String(cause), ...payloadFieldErrors(cause).map(({ path: field, message: text }) => `${field}: ${text}`)]
+  console.error([message, '', `ข้อผิดพลาด: ${summary.join(' — ')}`, `รายละเอียดทั้งหมดอยู่ในไฟล์ ${file}`].join('\n'))
+  return 1
+}
+
+/**
+ * Everything the command does; returns its exit code. A `MigrationError` is printed. Any other error of the import
+ * is reported by `reportFailure`; an error before it (the database cannot be reached) is thrown on.
+ */
 export async function main(argv: string[]): Promise<0 | 1 | 2> {
   try {
     const args = parseArgs(argv)
     await prepareFolders(args)
+    await removeOldReportFiles(args.reportDir)
     const { reportDir, strict, ...opts } = args
     const payload = await getPayload({ config })
-    const report = await runImport(payload, opts)
+    let report: ImportReport
+    try {
+      report = await runImport(payload, opts)
+    } catch (error) {
+      if (error instanceof MigrationError) throw error
+      return await reportFailure(error, args)
+    }
     console.log(formatReport(report))
     const files = await writeReportFiles(report, reportDir)
     console.log(['', 'ไฟล์รายงาน:', ...files.map((file) => `  ${file}`)].join('\n'))

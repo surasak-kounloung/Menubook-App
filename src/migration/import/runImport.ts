@@ -8,6 +8,7 @@ import { readLegacySite, siteImageRefs } from '../legacy/site'
 import type { Issue, LegacySite, SiteBook, SitePage } from '../legacy/types'
 import { Collector, type ImportReport, type PageRow } from '../report'
 import { importBookLinks, importBooks } from './books'
+import { WriteFailedError } from './errors'
 import { assertCanWrite, databaseName, wipeContent } from './guard'
 import { legacyUrlPath, type PageIndex } from './links'
 import { MediaImporter } from './media'
@@ -36,7 +37,8 @@ type PageSource = { row: PageRow; book: SiteBook; locale: Locale; page: SitePage
 
 /**
  * Reads the legacy site and, unless it has a fatal issue or this is a dry run, imports it into the database.
- * Throws `MigrationError` when the database may not be written (content exists, or the wipe is not confirmed).
+ * Throws `MigrationError` when the database may not be written (no readable name, content exists, or the wipe
+ * is not confirmed), and `WriteFailedError` for any error once it has begun to change the database.
  *
  * Every image the site refers to is looked up on disk first, whatever the outcome: the missing-file lists are
  * complete after a dry run, a stop on fatal legacy data and a real run alike. A real run adds what the media
@@ -64,30 +66,35 @@ export async function runImport(payload: Payload, opts: ImportOptions): Promise<
   if (!report.ok || opts.dryRun) return report
 
   await assertCanWrite(payload, opts)
-  if (opts.fresh) await wipeContent(payload)
+  // From here on the database is being changed, so any error may leave part of the import behind.
+  try {
+    if (opts.fresh) await wipeContent(payload)
 
-  const media = new MediaImporter(payload, roots)
-  const out = new Collector()
-  const index: PageIndex = new Map()
-  await importSettings(payload, site, media, out)
-  await importBooks(payload, site, media, out, index)
-  await importPages(payload, site, media, out, index)
-  await importReviews(payload, site, media, out, index)
-  await importBookLinks(payload, site, media, out, index)
+    const media = new MediaImporter(payload, roots)
+    const out = new Collector()
+    const index: PageIndex = new Map()
+    await importSettings(payload, site, media, out)
+    await importBooks(payload, site, media, out, index)
+    await importPages(payload, site, media, out, index)
+    await importReviews(payload, site, media, out, index)
+    await importBookLinks(payload, site, media, out, index)
 
-  const pages: PageRow[] = []
-  for (const source of sources) pages.push({ ...source.row, imported: await importedItems(payload, source) })
-  // The importer's reasons come first: they include what the media library refused.
-  const imported = new Set(media.unsupported.map(({ ref }) => ref))
-  const unsupported = [...media.unsupported, ...files.unsupported.filter(({ ref }) => !imported.has(ref))]
-  return {
-    ...report,
-    counts: { ...(await countContent(payload)), mediaCreated: media.created, mediaReused: media.reused },
-    pages,
-    missingLegacyFiles: sortedUnion(files.missingLegacy, media.missingLegacyFiles),
-    missingWpFiles: sortedUnion(files.missingWp, media.missingWpFiles),
-    skipped: out.skipped,
-    issues: [...issues, ...unsupported.map(unsupportedImage)],
+    const pages: PageRow[] = []
+    for (const source of sources) pages.push({ ...source.row, imported: await importedItems(payload, source) })
+    // The importer's reasons come first: they include what the media library refused.
+    const imported = new Set(media.unsupported.map(({ ref }) => ref))
+    const unsupported = [...media.unsupported, ...files.unsupported.filter(({ ref }) => !imported.has(ref))]
+    return {
+      ...report,
+      counts: { ...(await countContent(payload)), mediaCreated: media.created, mediaReused: media.reused },
+      pages,
+      missingLegacyFiles: sortedUnion(files.missingLegacy, media.missingLegacyFiles),
+      missingWpFiles: sortedUnion(files.missingWp, media.missingWpFiles),
+      skipped: out.skipped,
+      issues: [...issues, ...unsupported.map(unsupportedImage)],
+    }
+  } catch (error) {
+    throw new WriteFailedError(error)
   }
 }
 

@@ -13,14 +13,26 @@ export class MigrationError extends Error {
 }
 
 /**
- * The messages Payload gives for each refused field (a `ValidationError` keeps them in `data.errors`; its own
- * message only names the fields). Empty for any other error.
+ * Any error `runImport` meets once it has begun to change the database (the wipe included): the database may
+ * hold part of the import. The original error is the `cause`.
  */
-export function payloadMessages(error: unknown): string[] {
+export class WriteFailedError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause })
+    this.name = 'WriteFailedError'
+  }
+}
+
+/**
+ * What Payload said about each refused field (a `ValidationError` keeps it in `data.errors`; its own message only
+ * names the fields). Empty for any other error.
+ */
+export function payloadFieldErrors(error: unknown): Array<{ path: string; message: string }> {
   if (!(error instanceof APIError) || !error.data || !('errors' in error.data)) return []
   const entries: unknown = error.data.errors
   if (!Array.isArray(entries)) return []
-  return entries.flatMap((entry: unknown) =>
-    typeof entry === 'object' && entry !== null && 'message' in entry && typeof entry.message === 'string' ? [entry.message] : [],
-  )
+  return entries.flatMap((entry: unknown) => {
+    if (typeof entry !== 'object' || entry === null || !('message' in entry) || typeof entry.message !== 'string') return []
+    return [{ path: 'path' in entry && typeof entry.path === 'string' ? entry.path : '', message: entry.message }]
+  })
 }

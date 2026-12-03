@@ -3,12 +3,14 @@ import fs from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import type { Payload } from 'payload'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { exitCodeFor, main, parseArgs, writeReportFiles } from '@/migration/cli'
+import { exitCodeFor, failureMessage, main, parseArgs, writeReportFiles } from '@/migration/cli'
 import { MigrationError } from '@/migration/import/errors'
 import { formatReport, type ImportReport } from '@/migration/report'
-import { buildLegacyFixture } from '../helpers/legacyFixture'
+import { buildLegacyFixture, replaceInFile } from '../helpers/legacyFixture'
+import { createBook, getTestPayload, resetDb } from '../helpers/testPayload'
 
 /** Holds the fake legacy site and the report folder of the command run. */
 let tmp: string
@@ -107,7 +109,97 @@ it('runs end to end as a command in dry-run mode', async () => {
   expect(result.status).toBe(0)
   expect(result.stdout).toContain('gone.webp')
   expect(fs.existsSync(path.join(reportDir, 'report.json'))).toBe(true)
+  expect(JSON.parse(fs.readFileSync(path.join(reportDir, 'report.json'), 'utf8')).database).toBe('menubook_test')
 }, 120_000)
+
+it('words the message of a failed import with the database, whether it was written, and the exact re-run command', () => {
+  const legacyRoot = path.resolve('legacy')
+  const wpUploadsRoot = path.resolve('wp uploads')
+  const written = failureMessage({ database: 'menubook_test', writeStarted: true, args: { legacyRoot, wpUploadsRoot, dryRun: false } })
+  expect(written).toContain('menubook_test')
+  expect(written).toContain('บางส่วน')
+  expect(written).toContain(`npm run migrate:legacy -- --legacy ${legacyRoot} --wp-uploads "${wpUploadsRoot}" --fresh --confirm-wipe menubook_test`)
+  expect(written).toMatch(/[ก-๙]/)
+  const notWritten = failureMessage({ database: 'menubook_test', writeStarted: false, args: { legacyRoot, wpUploadsRoot: null, dryRun: false } })
+  expect(notWritten).not.toContain('บางส่วน')
+  expect(notWritten).toContain('ยังไม่ได้เขียน')
+  expect(notWritten).toContain(`npm run migrate:legacy -- --legacy ${legacyRoot} --fresh --confirm-wipe menubook_test`)
+})
+
+describe('the command against the test database', () => {
+  let payload: Payload
+  let dbTmp: string
+
+  beforeAll(async () => {
+    payload = await getTestPayload()
+    dbTmp = await mkdtemp(path.join(os.tmpdir(), 'menubook-legacy-'))
+  })
+
+  afterAll(async () => {
+    await resetDb(payload)
+    await rm(dbTmp, { recursive: true, force: true })
+  })
+
+  /** A report folder holding the four report files of an earlier run and a file of the person's own. */
+  async function staleReportDir(name: string): Promise<string> {
+    const dir = path.join(dbTmp, name)
+    await mkdir(dir, { recursive: true })
+    for (const file of REPORT_FILES) await writeFile(path.join(dir, file), 'from an earlier run')
+    await writeFile(path.join(dir, 'notes.txt'), 'kept')
+    return dir
+  }
+
+  it('deletes the report files of an earlier run, and nothing else, once the folders are checked', async () => {
+    await resetDb(payload)
+    await createBook(payload, 'main', { isRoot: true })
+    const fx = await buildLegacyFixture(dbTmp)
+    const reports = await staleReportDir('reports-stale')
+    const { code, errors } = await runMain(['--legacy', fx.root, '--wp-uploads', fx.wpUploads, '--report-dir', reports])
+    expect(code).toBe(1)
+    expect(errors).toContain('ฐานข้อมูล "menubook_test" มีเนื้อหาอยู่แล้ว')
+    expect(reportFilesIn(reports)).toEqual([])
+    expect(fs.readFileSync(path.join(reports, 'notes.txt'), 'utf8')).toBe('kept')
+  }, 120_000)
+
+  it('refuses a real import with exit 1 when the database name cannot be read', async () => {
+    await resetDb(payload)
+    const fx = await buildLegacyFixture(dbTmp)
+    const original = process.env.DATABASE_URL
+    try {
+      process.env.DATABASE_URL = 'postgres://u:secret@127.0.0.1:5433/'
+      const { code, errors } = await runMain(['--legacy', fx.root, '--report-dir', path.join(dbTmp, 'reports-unnamed')])
+      expect(code).toBe(1)
+      expect(errors).toContain('DATABASE_URL')
+      expect(errors).toMatch(/[ก-๙]/)
+      expect(errors).not.toContain('secret')
+    } finally {
+      process.env.DATABASE_URL = original
+    }
+    expect((await payload.count({ collection: 'books' })).totalDocs).toBe(0)
+  }, 120_000)
+
+  it('reports a write the back office refuses mid-import: database, partial state, re-run command, report.txt, exit 1', async () => {
+    await resetDb(payload)
+    const fx = await buildLegacyFixture(dbTmp)
+    // Not empty, so the legacy check lets it through; the form page's URL field refuses it during the import.
+    await replaceInFile(fx.root, 'coolyag/evaluation-form/index.html', 'https://docs.google.com/forms/u/0/d/e/FORM_KEY/formResponse', '/form/submit')
+    const reports = await staleReportDir('reports-failed')
+    const { code, errors } = await runMain(['--legacy', fx.root, '--wp-uploads', fx.wpUploads, '--report-dir', reports])
+    expect(code).toBe(1)
+    const rerun = `npm run migrate:legacy -- --legacy ${fx.root} --wp-uploads ${fx.wpUploads} --fresh --confirm-wipe menubook_test`
+    expect(errors).toContain('menubook_test')
+    expect(errors).toContain('บางส่วน')
+    expect(errors).toContain(rerun)
+    expect(errors).not.toMatch(/postgres:|menubook:menubook/)
+    expect(reportFilesIn(reports)).toEqual(['report.txt'])
+    const text = fs.readFileSync(path.join(reports, 'report.txt'), 'utf8')
+    expect(text).toContain(rerun)
+    expect(text).toContain('formActionUrl')
+    expect(text).not.toMatch(/postgres:|menubook:menubook/)
+    expect(fs.readFileSync(path.join(reports, 'notes.txt'), 'utf8')).toBe('kept')
+    expect((await payload.count({ collection: 'books' })).totalDocs).toBe(3)
+  }, 180_000)
+})
 
 it('stops before the database with a Thai message when the --legacy folder does not exist', async () => {
   const legacy = path.join(tmpDir, 'no-such-legacy')
