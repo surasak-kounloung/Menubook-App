@@ -106,6 +106,11 @@ describe('a full import of the fixture', () => {
       expect(await resolvePage(payload, segments), row.urlPath).not.toBeNull()
     }
   })
+  it('tells where the image files went', () => {
+    const mediaDir = path.resolve(process.env.MEDIA_DIR!)
+    expect(report.mediaDir).toBe(mediaDir)
+    expect(formatReport(report)).toContain(mediaDir)
+  })
   it('formats a Thai summary that names the missing files', () => {
     const text = formatReport(report)
     expect(text).toContain('menubook_test')
@@ -162,6 +167,18 @@ it('still lists the missing files of what was read when the legacy data stops th
   expect(report.missingWpFiles).toContain('2024/04/review-sculptra-card.jpg')
   expect(report.missingWpFiles).toContain('2024/04/review-sculptra-full.jpg')
   expect(formatReport(report)).toContain('assets/images/th/promotion/gone.webp')
+})
+it('a dry run does not need a readable database name', async () => {
+  await resetDb(payload); const other = await buildLegacyFixture(otherTmp)
+  const original = process.env.DATABASE_URL
+  try {
+    process.env.DATABASE_URL = 'postgres://u:secret@host:5432/'
+    const report = await runImport(payload, opts({ legacyRoot: other.root, wpUploadsRoot: other.wpUploads, dryRun: true }))
+    expect(report.ok).toBe(true)
+    expect(report.database).toBe('')
+  } finally {
+    process.env.DATABASE_URL = original
+  }
 })
 it('without the WordPress copy it still imports everything else', async () => {
   await resetDb(payload)

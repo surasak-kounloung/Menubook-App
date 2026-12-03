@@ -1,6 +1,6 @@
 import { APIError } from 'payload'
 
-export type MigrationErrorCode = 'wipe-not-confirmed' | 'content-exists' | 'legacy-invalid' | 'bad-arguments'
+export type MigrationErrorCode = 'wipe-not-confirmed' | 'content-exists' | 'database-unnamed' | 'legacy-invalid' | 'bad-arguments'
 
 export class MigrationError extends Error {
   constructor(

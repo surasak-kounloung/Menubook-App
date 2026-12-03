@@ -1,5 +1,7 @@
+import path from 'node:path'
 import type { Payload } from 'payload'
 
+import { mediaDir } from '@/lib/mediaDir'
 import { LOCALES, type Locale } from '@/lib/urls'
 import { resolveAsset } from '../assets'
 import { readLegacySite, siteImageRefs } from '../legacy/site'
@@ -49,6 +51,7 @@ export async function runImport(payload: Payload, opts: ImportOptions): Promise<
     ok: !issues.some((issue) => issue.level === 'fatal'),
     dryRun: opts.dryRun,
     database: databaseName(process.env.DATABASE_URL),
+    mediaDir: mediaFolder(payload),
     legacyRoot: opts.legacyRoot,
     wpUploadsRoot: opts.wpUploadsRoot,
     counts: { ...NO_COUNTS },
@@ -90,6 +93,11 @@ export async function runImport(payload: Payload, opts: ImportOptions): Promise<
 
 function sortedUnion(a: string[], b: string[]): string[] {
   return [...new Set([...a, ...b])].sort()
+}
+
+/** Where the media library writes image files: the folder of Payload's media collection. */
+function mediaFolder(payload: Payload): string {
+  return path.resolve(payload.collections.media.config.upload.staticDir ?? mediaDir())
 }
 
 /** One row per page of the legacy site in each of its languages, sorted by URL path. */

@@ -29,6 +29,8 @@ export type ImportReport = {
   ok: boolean
   dryRun: boolean
   database: string
+  /** The folder the media library writes image files to (resolved). */
+  mediaDir: string
   legacyRoot: string
   wpUploadsRoot: string | null
   counts: {
@@ -92,6 +94,7 @@ export function formatReport(report: ImportReport): string {
     `แบบ: ${report.dryRun ? 'ทดลองรัน (dry run) ตรวจไฟล์อย่างเดียว ไม่เขียนฐานข้อมูล' : 'นำเข้าจริง'}`,
     `เว็บเดิม: ${report.legacyRoot}`,
     `สำเนา WordPress uploads: ${report.wpUploadsRoot ?? 'ไม่ได้ระบุ (รูปจาก WordPress ทุกรูปนับเป็นไฟล์ที่ขาด)'}`,
+    `โฟลเดอร์ไฟล์รูปของคลังรูป: ${report.mediaDir}`,
     `ผล: ${verdict(report)}`,
     '',
     `หน้าเดิม: ${report.pages.length} หน้า`,

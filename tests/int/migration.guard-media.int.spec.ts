@@ -68,6 +68,28 @@ describe('migration: write guard, content wipe and media importer', () => {
       process.env.DATABASE_URL = original
     }
   })
+  it('refuses a real import when the database name cannot be read', async () => {
+    const original = process.env.DATABASE_URL
+    try {
+      process.env.DATABASE_URL = 'postgres://u:secret@host:5432/'
+      await expect(assertCanWrite(payload, { fresh: false, confirmWipe: null })).rejects.toMatchObject({ code: 'database-unnamed', message: expect.stringMatching(/[ก-๙]/) })
+    } finally {
+      process.env.DATABASE_URL = original
+    }
+  })
+  it('wipes without populating the documents it deletes', async () => {
+    const img = await uploadImage(payload, 'a.webp', await makeImage({ width: 600, height: 600, format: 'webp' }), 'image/webp')
+    const book = await createBook(payload, 'main', { isRoot: true })
+    await payload.update({ collection: 'books', id: book.id, data: { home: { background: img.id } } })
+    const deletes = vi.spyOn(payload, 'delete')
+    try {
+      await wipeContent(payload)
+      expect(deletes.mock.calls.length).toBe(CONTENT_COLLECTIONS.length + 1)
+      for (const [args] of deletes.mock.calls) expect(args).toMatchObject({ depth: 0 })
+    } finally {
+      deletes.mockRestore()
+    }
+  })
   it('wipes all content and media but keeps users', async () => {
     const admin = await createUser(payload, 'admin')
     const img = await uploadImage(payload, 'a.webp', await makeImage({ width: 600, height: 600, format: 'webp' }), 'image/webp')

@@ -33,6 +33,7 @@ function sampleReport(over: Partial<ImportReport>): ImportReport {
     ok: true,
     dryRun: true,
     database: 'menubook_test',
+    mediaDir: path.resolve('media'),
     legacyRoot: path.resolve('legacy'),
     wpUploadsRoot: null,
     counts: { books: 0, slidePages: 0, reviewPages: 0, reviewCategories: 0, reviews: 0, positionPages: 0, formPages: 0, mediaCreated: 0, mediaReused: 0 },

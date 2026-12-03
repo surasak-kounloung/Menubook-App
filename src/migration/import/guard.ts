@@ -33,9 +33,16 @@ export async function hasContent(payload: Payload): Promise<boolean> {
   return false
 }
 
+/** Refuses a write the person cannot check: a database whose name cannot be read, one with content, an unconfirmed wipe. */
 export async function assertCanWrite(payload: Payload, opts: { fresh: boolean; confirmWipe: string | null }): Promise<void> {
   const name = databaseName(process.env.DATABASE_URL)
   if (!opts.fresh) {
+    if (name === '') {
+      throw new MigrationError(
+        'database-unnamed',
+        'อ่านชื่อฐานข้อมูลที่กำลังต่ออยู่จาก DATABASE_URL ไม่ได้ จึงไม่นำเข้า (DATABASE_URL ต้องลงท้ายด้วย /ชื่อฐานข้อมูล)',
+      )
+    }
     if (await hasContent(payload)) {
       throw new MigrationError(
         'content-exists',
@@ -76,6 +83,8 @@ async function deleteAll(payload: Payload, collection: CollectionSlug): Promise<
   const { errors } = await payload.delete({
     collection,
     where: { id: { exists: true } },
+    // The deleted documents are not read; populating their relations would only cost queries.
+    depth: 0,
     overrideAccess: true,
     context: { skipDeleteGuards: true },
   })
