@@ -41,6 +41,11 @@ for (const url of ['/nope/', '/coolyag/en/evaluation-form/', '/EN/', '/promotion
     expect((await get(request, url)).status()).toBe(404)
   })
 }
+for (const url of ['/%00/', '/coolyag/%00/']) {
+  test(`${url} answers 404, not a server error`, async ({ request }) => {
+    expect((await get(request, url)).status()).toBe(404)
+  })
+}
 test('a doubled slash never shows a page or a server error', async ({ request }) => {
   const res = await get(request, '/promotion//')
   expect([308, 404]).toContain(res.status())

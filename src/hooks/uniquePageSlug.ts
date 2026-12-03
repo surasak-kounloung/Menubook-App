@@ -62,7 +62,7 @@ export function uniquePageSlug(space: 'top-level' | 'position'): CollectionBefor
 
     if (space === 'top-level') {
       const root = await rootBook(payload, req)
-      if (root && root.id === bookId) {
+      if (root && String(root.id) === String(bookId)) {
         if ((RESERVED_BOOK_SLUGS as readonly string[]).includes(slug)) {
           throw slugError(`slug "${slug}" ถูกระบบสงวนไว้ เพราะหน้าของสมุดหลักไม่มี prefix ใน URL จึงชนกับเส้นทางของระบบ`)
         }

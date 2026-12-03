@@ -1,6 +1,7 @@
-import type { Payload } from 'payload'
+import { createLocalReq, type CollectionBeforeValidateHook, type Payload } from 'payload'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
+import { uniquePageSlug } from '@/hooks/uniquePageSlug'
 import type { Book, SlidePage } from '@/payload-types'
 
 import { makeImage, uploadImage } from '../helpers/images'
@@ -114,6 +115,35 @@ describe('slide, position and form pages', () => {
       await payload.create({ collection: 'slide-pages', data: { locales: ALL, book: main.id, slug: 'main' } })
       const updated = await payload.update({ collection: 'books', id: main.id, data: { name: 'หลัก 2' } })
       expect(updated.name).toBe('หลัก 2')
+    })
+    it('rejects renaming a book to the slug of a top-level page of the root book', async () => {
+      await payload.create({ collection: 'review-pages', data: { locales: ALL, book: main.id, slug: 'reviews' } })
+      await expectSlugError(payload.update({ collection: 'books', id: cool.id, data: { slug: 'reviews' } }), 'ซ้ำกับหน้ารีวิวของสมุดหลัก')
+    })
+    it('lets a page in a non-root book use the slug of another book', async () => {
+      await createBook(payload, 'picolaser')
+      const page = await payload.create({ collection: 'slide-pages', data: { locales: ALL, book: cool.id, slug: 'picolaser' } })
+      expect(page.slug).toBe('picolaser')
+    })
+    it('saves position, form and review pages again without clashing with themselves', async () => {
+      const position = await payload.create({ collection: 'position-pages', data: { locales: ALL, book: cool.id, slug: 'armpits' } })
+      const form = await payload.create({ collection: 'form-pages', data: { locales: ALL, book: cool.id, slug: 'evaluation-form', formActionUrl: 'https://docs.google.com/forms/x' } })
+      const review = await payload.create({ collection: 'review-pages', data: { locales: ALL, book: cool.id, slug: 'reviews' } })
+      expect((await payload.update({ collection: 'position-pages', id: position.id, data: { locales: ['th'] } })).slug).toBe('armpits')
+      expect((await payload.update({ collection: 'form-pages', id: form.id, data: { heading: 'แบบประเมิน' } })).slug).toBe('evaluation-form')
+      expect((await payload.update({ collection: 'review-pages', id: review.id, data: { heading: 'รีวิว' } })).slug).toBe('reviews')
+    })
+    it('recognises the root book when the page names it by a string id', async () => {
+      const hook = uniquePageSlug('top-level')
+      const req = await createLocalReq({}, payload)
+      const args: Parameters<CollectionBeforeValidateHook>[0] = {
+        collection: payload.collections['slide-pages'].config,
+        context: {},
+        data: { slug: 'admin', book: String(main.id), locales: ALL },
+        operation: 'create',
+        req,
+      }
+      await expectSlugError(Promise.resolve(hook(args)), 'ถูกระบบสงวนไว้')
     })
   })
 })

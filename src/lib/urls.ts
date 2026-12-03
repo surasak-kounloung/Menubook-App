@@ -1,7 +1,8 @@
 export const LOCALES = ['th', 'en', 'cn'] as const
 export type Locale = (typeof LOCALES)[number]
 export const DEFAULT_LOCALE: Locale = 'th'
-export const RESERVED_BOOK_SLUGS = ['admin', 'api', 'media', 'assets', 'en', 'cn', '_next'] as const
+// `position` too: a book called `position` would make `/position/{slug}/` ambiguous with the root book's position pages.
+export const RESERVED_BOOK_SLUGS = ['admin', 'api', 'media', 'assets', 'en', 'cn', '_next', 'position'] as const
 export const RESERVED_PAGE_SLUGS = ['en', 'cn', 'position'] as const
 export const SLUG_PATTERN = /^[a-z0-9-]+$/
 

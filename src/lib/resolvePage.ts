@@ -2,7 +2,7 @@ import type { Payload } from 'payload'
 
 import type { Book, FormPage, PositionPage, ReviewPage, SlidePage } from '@/payload-types'
 
-import { parsePath, type Locale } from './urls'
+import { parsePath, SLUG_PATTERN, type Locale } from './urls'
 
 type PageCollection = 'slide-pages' | 'review-pages' | 'position-pages' | 'form-pages'
 
@@ -33,6 +33,10 @@ export async function resolvePage(payload: Payload, segments: string[]): Promise
     segments,
     nonRoot.map((book) => book.slug),
   )
+  // Only `/`, `/{slug}/` and `/position/{slug}/` can name a page: anything else (a NUL, `favicon.ico`, a probe) never reaches the database.
+  const slugs = pagePath.length === 2 && pagePath[0] === 'position' ? pagePath.slice(1) : pagePath
+  if (slugs.length > 1 || !slugs.every((slug) => SLUG_PATTERN.test(slug))) return null
+
   const listed = bookSlug === null ? root : nonRoot.find((candidate) => candidate.slug === bookSlug)
   if (!listed) return null
   // The list above only serves routing; the page gets the book read in the path's language with relations populated.

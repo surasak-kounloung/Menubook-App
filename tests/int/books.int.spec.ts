@@ -1,6 +1,7 @@
 import type { Payload } from 'payload'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
+import { expectSlugError } from '../helpers/expectSlugError'
 import { makeImage, uploadImage } from '../helpers/images'
 import { createUser, getTestPayload, resetDb } from '../helpers/testPayload'
 
@@ -17,8 +18,11 @@ describe('books and site settings', () => {
     await resetDb(payload)
   })
 
-  it.each(['admin', 'api', 'media', 'assets', 'en', 'cn', '_next', 'CoolYag', 'cool yag'])('rejects the slug %s', async (slug) => {
+  it.each(['admin', 'api', 'media', 'assets', 'en', 'cn', '_next', 'position', 'CoolYag', 'cool yag'])('rejects the slug %s', async (slug) => {
     await expect(payload.create({ collection: 'books', data: { ...base, slug } })).rejects.toThrow()
+  })
+  it('rejects the book slug position with the Thai reserved-slug message', async () => {
+    await expectSlugError(payload.create({ collection: 'books', data: { ...base, slug: 'position' } }), 'slug "position" ถูกสงวนไว้ กรุณาใช้ชื่ออื่น')
   })
   it('allows only one root book', async () => {
     await payload.create({ collection: 'books', data: { name: 'หลัก', slug: 'main', isRoot: true, homeLayout: 'main' } })

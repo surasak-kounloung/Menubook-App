@@ -1,5 +1,5 @@
 import type { Payload } from 'payload'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resolvePage } from '@/lib/resolvePage'
 
@@ -79,6 +79,23 @@ describe('resolvePage', () => {
     const home = await resolvePage(payload, ['en'])
     const background = home?.book.home?.background
     expect(typeof background === 'object' && background !== null && background.filename).toMatch(/^bg-[0-9a-f]{8}\.webp$/)
+  })
+
+  it('returns null for segments that cannot be slugs, before reading any page', async () => {
+    expect(await type('\0')).toBeNull()
+    expect(await type('coolyag', 'position', '\0')).toBeNull()
+    expect(await type('favicon.ico')).toBeNull()
+
+    const find = vi.spyOn(payload, 'find')
+    const findByID = vi.spyOn(payload, 'findByID')
+    try {
+      expect(await type('favicon.ico')).toBeNull()
+      expect(find).toHaveBeenCalledTimes(1) // the list of books, needed to parse the path
+      expect(findByID).not.toHaveBeenCalled()
+    } finally {
+      find.mockRestore()
+      findByID.mockRestore()
+    }
   })
 
   it('returns null when there is no root book', async () => {
