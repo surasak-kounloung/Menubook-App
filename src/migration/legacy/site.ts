@@ -223,3 +223,34 @@ function canonicalHead(head: LegacyHead, relFile: string): LegacyHead {
   const fix = (value: string | null) => (value === null ? null : canonicalRef(value, relFile))
   return { ...head, ogImage: fix(head.ogImage), favicon: fix(head.favicon), logo: fix(head.logo) }
 }
+
+/**
+ * Every image the site refers to, once each, in order of first appearance; empty values are left out.
+ * These are the fields `readLegacySite` makes canonical (head, homes, slides, reviews, positions): keep the two in step.
+ */
+export function siteImageRefs(site: LegacySite): string[] {
+  const refs = new Set<string>()
+  const add = (ref: string | null) => {
+    if (ref) refs.add(ref)
+  }
+  add(site.head.logo)
+  add(site.head.favicon)
+  add(site.head.ogImage)
+  for (const book of site.books) {
+    for (const locale of LOCALES) {
+      const home = book.home[locale]
+      if (!home) continue
+      home.banners.forEach(add)
+      add(home.background)
+      for (const button of home.menuButtons) add(button.image)
+    }
+    for (const page of book.pages) {
+      for (const locale of page.locales) {
+        if (page.kind === 'slides') for (const slide of page.content[locale] ?? []) add(slide.image)
+        else if (page.kind === 'reviews') for (const item of page.content[locale]?.items ?? []) [item.cardImage, item.popupImage].forEach(add)
+        else if (page.kind === 'position') add(page.content[locale]?.image ?? null)
+      }
+    }
+  }
+  return [...refs]
+}
