@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { canonicalRef, resolveAsset } from '@/migration/assets'
 import { readLegacySite } from '@/migration/legacy/site'
-import { buildLegacyFixture, removeLastReviewItem, replaceInFile, writeIndex, type LegacyFixture } from '../helpers/legacyFixture'
+import { buildLegacyFixture, read, removeLastReviewItem, replaceInFile, writeIndex, type LegacyFixture } from '../helpers/legacyFixture'
 
 let tmp: string
 let fx: LegacyFixture
@@ -82,6 +82,48 @@ describe('legacy site: reading the whole site', () => {
   it('warns about a hotspot with no box in the stylesheet', async () => {
     await replaceInFile(fx.root, 'coolyag/knowledge/index.html', 'promotion-link-item back', 'promotion-link-item chest')
     expect(readLegacySite(fx.root).issues).toContainEqual(expect.objectContaining({ level: 'warning', code: 'hotspot-box-missing', where: '/coolyag/knowledge/' }))
+  })
+  it('stops on a review category code the back office would refuse, naming the option or the review', async () => {
+    await replaceInFile(fx.root, 'reviews/index.html', 'value=".vitamin"', 'value=".Vitamin_Drip"')
+    await replaceInFile(fx.root, 'reviews/index.html', 'review-beforeafter-item sculptra"', 'review-beforeafter-item Sculptra"')
+    await replaceInFile(fx.root, 'picolaser/reviews/index.html', 'value=".sylfirm-xtra"', 'value=""')
+    const fatal = readLegacySite(fx.root).issues.filter((i) => i.code === 'review-category-invalid')
+    expect(fatal).toEqual([
+      expect.objectContaining({ level: 'fatal', where: '/reviews/', detail: expect.stringContaining('Vitamin_Drip') }),
+      expect.objectContaining({ level: 'fatal', where: '/reviews/', detail: expect.stringContaining('Sculptra') }),
+      expect.objectContaining({ level: 'fatal', where: '/picolaser/reviews/', detail: expect.stringContaining('Sylfirm Xtra') }),
+    ])
+  })
+  it('stops on a book folder name that cannot be a book slug', async () => {
+    const home = read(fx.root, 'picolaser/index.html')
+    await writeIndex(path.join(fx.root, 'Pico_Laser'), home)
+    await writeIndex(path.join(fx.root, 'admin'), home)
+    const fatal = readLegacySite(fx.root).issues.filter((i) => i.code === 'book-slug-invalid')
+    expect(fatal.map((i) => [i.level, i.where]).sort()).toEqual([['fatal', '/Pico_Laser/'], ['fatal', '/admin/']])
+    expect(fatal.every((i) => /[ก-๙]/.test(i.detail))).toBe(true)
+  })
+  it('stops on a page folder name that cannot be a page slug, and on a system route name in the main book only', async () => {
+    await writeIndex(path.join(fx.root, 'coolyag', 'Knowledge_2'), read(fx.root, 'coolyag/knowledge/index.html'))
+    await writeIndex(path.join(fx.root, 'coolyag', 'position', 'Arm_Pits'), read(fx.root, 'coolyag/position/armpits/index.html'))
+    await writeIndex(path.join(fx.root, 'admin'), read(fx.root, 'promotion/index.html'))
+    await writeIndex(path.join(fx.root, 'coolyag', 'media'), read(fx.root, 'coolyag/knowledge/index.html'))
+    const fatal = readLegacySite(fx.root).issues.filter((i) => i.code === 'page-slug-invalid')
+    expect(fatal.map((i) => [i.level, i.where]).sort()).toEqual([['fatal', '/admin/'], ['fatal', '/coolyag/Knowledge_2/'], ['fatal', '/coolyag/position/Arm_Pits/']])
+  })
+  it('stops on a form page with no action URL', async () => {
+    await replaceInFile(fx.root, 'coolyag/evaluation-form/index.html', 'https://docs.google.com/forms/u/0/d/e/FORM_KEY/formResponse', '')
+    expect(readLegacySite(fx.root).issues).toContainEqual(expect.objectContaining({ level: 'fatal', code: 'form-action-missing', where: '/coolyag/evaluation-form/' }))
+  })
+  it('stops on a page whose old URL the new URL scheme cannot express', async () => {
+    await writeIndex(path.join(fx.root, 'coolyag', 'knowledge', 'more'), read(fx.root, 'coolyag/knowledge/index.html'))
+    await writeIndex(path.join(fx.root, 'coolyag', 'armpits'), read(fx.root, 'coolyag/position/armpits/index.html'))
+    await writeIndex(path.join(fx.root, 'coolyag', 'position', 'promo'), read(fx.root, 'coolyag/promotion/index.html'))
+    const fatal = readLegacySite(fx.root).issues.filter((i) => i.code === 'page-path-unsupported')
+    expect(fatal.map((i) => [i.level, i.where]).sort()).toEqual([['fatal', '/coolyag/armpits/'], ['fatal', '/coolyag/knowledge/more/'], ['fatal', '/coolyag/position/promo/']])
+  })
+  it('stops on a home page inside the folder of another page', async () => {
+    await writeIndex(path.join(fx.root, 'coolyag', 'extra'), read(fx.root, 'coolyag/index.html'))
+    expect(readLegacySite(fx.root).issues).toContainEqual(expect.objectContaining({ level: 'fatal', code: 'home-not-at-book-root', where: '/coolyag/extra/' }))
   })
 
   // The real site: skipped when the legacy folder is not above the app (for example on another machine).

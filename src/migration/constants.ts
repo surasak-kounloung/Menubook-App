@@ -14,6 +14,11 @@ export const CATEGORY_ALIASES: Record<string, string> = {
   'filler-marionetteline': 'filler-marionette-line',
 }
 
+/** The app's category code for a filter option code or a review class of the legacy site. */
+export function categoryCode(legacy: string): string {
+  return Object.hasOwn(CATEGORY_ALIASES, legacy) ? CATEGORY_ALIASES[legacy] : legacy
+}
+
 /** Interface texts of a book's reviews page, in each language. */
 export const DEFAULT_UI: Record<
   Locale,

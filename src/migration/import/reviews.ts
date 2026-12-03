@@ -2,7 +2,7 @@ import type { Payload } from 'payload'
 
 import type { Locale } from '@/lib/urls'
 import type { ReviewPage } from '@/payload-types'
-import { CATEGORY_ALIASES } from '../constants'
+import { categoryCode } from '../constants'
 import type { LegacyReviews, LegacySite, SiteBook, SitePage } from '../legacy/types'
 import type { Collector } from '../report'
 import { imageOrSkip } from './books'
@@ -53,11 +53,6 @@ function bookIdOf(index: PageIndex, book: SiteBook): number {
   const found = index.get(pageKey(book.slug, 'home', null))
   if (!found) throw new Error(`book "${book.slug}" must be imported before its reviews`)
   return dbId(found.id)
-}
-
-/** The app's category code for a filter option code or a review class of the legacy site. */
-function categoryCode(legacy: string): string {
-  return Object.hasOwn(CATEGORY_ALIASES, legacy) ? CATEGORY_ALIASES[legacy] : legacy
 }
 
 /** The label of the filter option with this code on a page, if the page has one. */

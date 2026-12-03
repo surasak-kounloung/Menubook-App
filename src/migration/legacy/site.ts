@@ -1,9 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { LOCALES, type Locale } from '@/lib/urls'
+import { LOCALES, RESERVED_BOOK_SLUGS, RESERVED_PAGE_SLUGS, SLUG_PATTERN, type Locale } from '@/lib/urls'
 import { canonicalRef } from '../assets'
-import { ROOT_BOOK_SLUG } from '../constants'
+import { categoryCode, ROOT_BOOK_SLUG } from '../constants'
 import { classifyLegacyPath, findBookDirs, findLegacyPages } from './paths'
 import { detectKind, parseHead, parseNav } from './parseCommon'
 import { parseForm, parseHome, parseHomeBackgroundCss, parseHotspotCss, parsePosition, parseSlides } from './parsePages'
@@ -34,11 +34,16 @@ type BookDraft = {
   pages: Map<string, { page: SitePage; urlPaths: Partial<Record<Locale, string>> }>
 }
 
-/** Reads every page of the legacy site into memory. Bad content is reported as issues, never thrown. */
+/**
+ * Reads every page of the legacy site into memory. Bad content is reported as issues, never thrown; what the
+ * back office would refuse (slugs, category codes, a form with no destination) or what the app's URL scheme
+ * cannot express is a fatal issue, so that a dry run finds it before anything is written.
+ */
 export function readLegacySite(legacyRoot: string): { site: LegacySite; issues: Issue[] } {
   const issues: Issue[] = []
   const relFiles = findLegacyPages(legacyRoot)
   const bookDirs = findBookDirs(legacyRoot, relFiles)
+  checkBookSlugs(bookDirs, issues)
   const refs = relFiles.map((relFile) => classifyLegacyPath(relFile, bookDirs))
   const hotspotBoxes = readHotspotBoxes(legacyRoot)
 
@@ -56,7 +61,7 @@ export function readLegacySite(legacyRoot: string): { site: LegacySite; issues: 
     const draft = drafts.get(ref.bookDir)!
     if (detected.kind === 'home') {
       if (ref.pagePath.length > 0) {
-        issues.push({ level: 'warning', code: 'home-not-at-book-root', where: ref.urlPath, detail: `${ref.relFile} ดูเหมือนหน้าแรก แต่อยู่ในโฟลเดอร์ของหน้าอื่นในสมุด จึงไม่นำเข้า` })
+        issues.push({ level: 'fatal', code: 'home-not-at-book-root', where: ref.urlPath, detail: `${ref.relFile} เป็นหน้าแรก แต่อยู่ในโฟลเดอร์ของหน้าอื่นในสมุด ระบบใหม่มีหน้าแรกได้เฉพาะที่โฟลเดอร์ของสมุด จึงนำเข้าไม่ได้ และ URL เดิมของหน้านี้จะเปิดไม่ได้` })
         continue
       }
       const layout = detected.layout!
@@ -99,10 +104,19 @@ function addPage(
   hotspotBoxes: Record<string, HotspotBox>,
   issues: Issue[],
 ): void {
+  const pathProblem = pagePathProblem(ref.pagePath, kind)
+  if (pathProblem) {
+    issues.push({ level: 'fatal', code: 'page-path-unsupported', where: ref.urlPath, detail: `${ref.relFile}: ${pathProblem} ระบบใหม่จึงเปิดหน้านี้ที่ URL เดิมไม่ได้` })
+    return
+  }
   const key = ref.pagePath.join('/')
-  const slug = ref.pagePath[ref.pagePath.length - 1] ?? ''
+  const slug = ref.pagePath[ref.pagePath.length - 1]
   let entry = draft.pages.get(key)
   if (!entry) {
+    const slugIssue = slugProblem(slug, reservedPageSlugs(kind, ref.bookDir === null))
+    if (slugIssue) {
+      issues.push({ level: 'fatal', code: 'page-slug-invalid', where: ref.urlPath, detail: `${ref.relFile}: ใช้ชื่อโฟลเดอร์ "${slug}" เป็น slug ของหน้าไม่ได้: ${slugIssue}` })
+    }
     entry = { page: emptyPage(kind, slug), urlPaths: {} }
     draft.pages.set(key, entry)
   }
@@ -130,7 +144,11 @@ function addPage(
     const position = parsePosition(html)
     page.content[ref.locale] = { ...position, image: canonicalRef(position.image, rel) }
   } else {
-    page.content[ref.locale] = parseForm(html)
+    const form = parseForm(html)
+    if (form.actionUrl === '') {
+      issues.push({ level: 'fatal', code: 'form-action-missing', where: ref.urlPath, detail: `${ref.relFile}: ไม่พบ URL ปลายทางของ Google Forms (บรรทัด action = '...') ในสคริปต์ของหน้า` })
+    }
+    page.content[ref.locale] = form
   }
   entry.urlPaths[ref.locale] = ref.urlPath
 }
@@ -139,11 +157,48 @@ function emptyPage(kind: 'slides' | 'reviews' | 'position' | 'form', slug: strin
   return { kind, slug, locales: [], content: {} } as SitePage
 }
 
+/** Why the app's URL scheme (`/{slug}/` or `/position/{slug}/` inside a book and language) cannot express this page, or null. */
+function pagePathProblem(pagePath: string[], kind: SitePage['kind']): string | null {
+  const inPositionFolder = pagePath[0] === 'position'
+  if (kind === 'position') return inPositionFolder && pagePath.length === 2 ? null : 'หน้าตำแหน่งต้องอยู่ในโฟลเดอร์ position/{ชื่อหน้า}/ ของสมุด'
+  if (inPositionFolder) return `โฟลเดอร์ position/ มีได้เฉพาะหน้าตำแหน่ง แต่หน้านี้เป็นหน้าแบบ ${kind}`
+  if (pagePath.length === 0) return `หน้านี้อยู่ที่ตำแหน่งของหน้าแรกของสมุด แต่เป็นหน้าแบบ ${kind}`
+  return pagePath.length === 1 ? null : 'หน้าอยู่ในโฟลเดอร์ซ้อนกันหลายชั้น แต่ในสมุดหนึ่งเล่มหน้ามีได้เพียงชั้นเดียว'
+}
+
+/**
+ * The slugs the back office keeps for itself: for every page those of `pageFields`; a top-level page of the root book
+ * has no prefix in its URL, so the system's routes are kept too (as `uniquePageSlug` does).
+ */
+function reservedPageSlugs(kind: SitePage['kind'], isRootBook: boolean): readonly string[] {
+  return isRootBook && kind !== 'position' ? [...RESERVED_PAGE_SLUGS, ...RESERVED_BOOK_SLUGS] : RESERVED_PAGE_SLUGS
+}
+
+/** Why the back office would refuse `slug` (the pattern and the reserved names it validates with), or null. */
+function slugProblem(slug: string, reserved: readonly string[]): string | null {
+  if (!SLUG_PATTERN.test(slug)) return 'slug ใช้ได้เฉพาะตัวพิมพ์เล็ก a-z ตัวเลข 0-9 และเครื่องหมาย - เท่านั้น'
+  if (reserved.includes(slug)) return `"${slug}" เป็นชื่อที่ระบบสงวนไว้`
+  return null
+}
+
+/** A book's folder name becomes its slug. */
+function checkBookSlugs(bookDirs: string[], issues: Issue[]): void {
+  for (const dir of bookDirs) {
+    const problem = slugProblem(dir, RESERVED_BOOK_SLUGS)
+    if (problem) {
+      issues.push({ level: 'fatal', code: 'book-slug-invalid', where: `/${dir}/`, detail: `โฟลเดอร์ ${dir}/ เป็นสมุดเมนู แต่ใช้ชื่อโฟลเดอร์เป็น slug ของสมุดไม่ได้: ${problem}` })
+    }
+  }
+}
+
 function finishBook(draft: BookDraft, legacyRoot: string, issues: Issue[]): SiteBook {
   const pages = [...draft.pages.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
   for (const [, { page, urlPaths }] of pages) {
     page.locales = LOCALES.filter((locale) => page.content[locale] !== undefined)
-    if (page.kind === 'reviews') checkReviews(page.content, urlPaths, legacyRoot, issues)
+    if (page.kind === 'reviews') {
+      checkCategoryCodes(page, urlPaths, issues)
+      checkReviews(page.content, urlPaths, legacyRoot, issues)
+    }
   }
   return {
     dir: draft.dir,
@@ -159,6 +214,36 @@ function finishBook(draft: BookDraft, legacyRoot: string, issues: Issue[]): Site
 function compareBooks(a: SiteBook, b: SiteBook): number {
   if (a.isRoot !== b.isRoot) return a.isRoot ? -1 : 1
   return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0
+}
+
+/**
+ * The import makes a category of every filter option and review class of the page's first language (see
+ * `importReviews`); each code must pass the rule the back office validates category codes with.
+ */
+function checkCategoryCodes(page: Extract<SitePage, { kind: 'reviews' }>, urlPaths: Partial<Record<Locale, string>>, issues: Issue[]): void {
+  const base = page.locales[0]
+  const content = base ? page.content[base] : undefined
+  if (!base || !content) return
+  const fatal = (detail: string) => issues.push({ level: 'fatal', code: 'review-category-invalid', where: urlPaths[base] ?? '', detail })
+  for (const group of content.groups) {
+    for (const option of group.options) {
+      const problem = categoryCodeProblem(option.code)
+      if (problem) fatal(`ตัวเลือก "${option.label}" ในกลุ่มตัวกรอง "${group.label}": ${problem}`)
+    }
+  }
+  content.items.forEach((item, index) => {
+    for (const cls of item.classes) {
+      const problem = categoryCodeProblem(cls)
+      if (problem) fatal(`รีวิวลำดับที่ ${index + 1} (class "${item.classes.join(' ')}"): ${problem}`)
+    }
+  })
+}
+
+function categoryCodeProblem(legacy: string): string | null {
+  const code = categoryCode(legacy)
+  if (code === '') return 'ไม่มีรหัสหมวด (value ของช่องเลือกว่าง)'
+  if (!SLUG_PATTERN.test(code)) return `รหัสหมวด "${code}" ใช้ไม่ได้ รหัสหมวดใช้ได้เฉพาะตัวพิมพ์เล็ก a-z ตัวเลข 0-9 และเครื่องหมาย - เท่านั้น`
+  return null
 }
 
 /** Compares each language with the first one that has the page: item counts, then card images, then classes. */
