@@ -13,8 +13,8 @@ const COLLECTION_LABELS: Record<string, string> = {
   'position-pages': 'หน้าตำแหน่ง',
 }
 
-function slugError(message: string): ValidationError {
-  return new ValidationError({ errors: [{ path: 'slug', message }] })
+function slugError(req: PayloadRequest, message: string): ValidationError {
+  return new ValidationError({ errors: [{ path: 'slug', message }] }, req.t)
 }
 
 async function rootBook(payload: Payload, req: PayloadRequest) {
@@ -56,7 +56,7 @@ export function uniquePageSlug(space: 'top-level' | 'position'): CollectionBefor
       })
       if (totalDocs > 0) {
         const area = space === 'position' ? 'ตำแหน่ง' : 'ระดับบน'
-        throw slugError(`slug "${slug}" ซ้ำกับ${COLLECTION_LABELS[other] ?? other}ที่มีอยู่แล้วในสมุดนี้ (พื้นที่${area}) กรุณาใช้ slug อื่น`)
+        throw slugError(req, `slug "${slug}" ซ้ำกับ${COLLECTION_LABELS[other] ?? other}ที่มีอยู่แล้วในสมุดนี้ (พื้นที่${area}) กรุณาใช้ slug อื่น`)
       }
     }
 
@@ -64,7 +64,7 @@ export function uniquePageSlug(space: 'top-level' | 'position'): CollectionBefor
       const root = await rootBook(payload, req)
       if (root && String(root.id) === String(bookId)) {
         if ((RESERVED_BOOK_SLUGS as readonly string[]).includes(slug)) {
-          throw slugError(`slug "${slug}" ถูกระบบสงวนไว้ เพราะหน้าของสมุดหลักไม่มี prefix ใน URL จึงชนกับเส้นทางของระบบ`)
+          throw slugError(req, `slug "${slug}" ถูกระบบสงวนไว้ เพราะหน้าของสมุดหลักไม่มี prefix ใน URL จึงชนกับเส้นทางของระบบ`)
         }
         const { totalDocs } = await payload.count({
           collection: 'books',
@@ -73,7 +73,7 @@ export function uniquePageSlug(space: 'top-level' | 'position'): CollectionBefor
           where: { slug: { equals: slug }, id: { not_equals: root.id } },
         })
         if (totalDocs > 0) {
-          throw slugError(`slug "${slug}" ซ้ำกับ slug ของสมุดเมนูอื่น เพราะหน้าของสมุดหลักไม่มี prefix ใน URL`)
+          throw slugError(req, `slug "${slug}" ซ้ำกับ slug ของสมุดเมนูอื่น เพราะหน้าของสมุดหลักไม่มี prefix ใน URL`)
         }
       }
     }
@@ -98,7 +98,7 @@ export const bookSlugNotRootPage: CollectionBeforeValidateHook = async ({ data, 
       where: { book: { equals: root.id }, slug: { equals: slug } },
     })
     if (totalDocs > 0) {
-      throw slugError(`slug "${slug}" ซ้ำกับ${COLLECTION_LABELS[collection] ?? collection}ของสมุดหลัก เพราะหน้าของสมุดหลักไม่มี prefix ใน URL`)
+      throw slugError(req, `slug "${slug}" ซ้ำกับ${COLLECTION_LABELS[collection] ?? collection}ของสมุดหลัก เพราะหน้าของสมุดหลักไม่มี prefix ใน URL`)
     }
   }
   return data

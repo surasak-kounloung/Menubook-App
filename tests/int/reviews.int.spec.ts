@@ -31,11 +31,12 @@ describe('reviews, review categories and review pages', () => {
 
   it('rejects a duplicate category code with a Thai validation error on the field code', async () => {
     const first = await payload.create({ collection: 'review-categories', data: { book: main.id, code: 'filler-undereye', label: 'ฟิลเลอร์ใต้ตา' } })
-    await expectFieldError(
+    const error = await expectFieldError(
       payload.create({ collection: 'review-categories', data: { book: main.id, code: 'filler-undereye', label: 'ซ้ำ' } }),
       'code',
       'ถูกใช้แล้วในสมุดนี้',
     )
+    expect(error.message).toMatch(/^[฀-๿]/)
     // saving the same document again must not trip over itself
     await payload.update({ collection: 'review-categories', id: first.id, data: { label: 'ใหม่' } })
   })

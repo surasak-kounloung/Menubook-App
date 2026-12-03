@@ -142,7 +142,13 @@ export interface UserAuthOperations {
 export interface Book {
   id: number;
   name: string;
+  /**
+   * การเปลี่ยน slug จะเปลี่ยน URL ของหน้า ลิงก์และแท็บเล็ตที่เปิด URL เดิมอยู่จะเปิดไม่ได้
+   */
   slug: string;
+  /**
+   * ต้องมีสมุดหลักหนึ่งเล่มเสมอ ถ้าไม่มี หน้าเว็บทุกหน้าจะเปิดไม่ได้ เฉพาะผู้ดูแลระบบแก้ช่องนี้ได้
+   */
   isRoot?: boolean | null;
   homeLayout: 'main' | 'coolyag' | 'picolaser';
   nav?:
@@ -234,7 +240,11 @@ export interface Book {
 export interface SlidePage {
   id: number;
   book: number | Book;
+  /**
+   * การเปลี่ยน slug จะเปลี่ยน URL ของหน้า ลิงก์และแท็บเล็ตที่เปิด URL เดิมอยู่จะเปิดไม่ได้
+   */
   slug: string;
+  title?: string | null;
   locales: ('th' | 'en' | 'cn')[];
   meta?: {
     title?: string | null;
@@ -349,7 +359,11 @@ export interface Media {
 export interface ReviewPage {
   id: number;
   book: number | Book;
+  /**
+   * การเปลี่ยน slug จะเปลี่ยน URL ของหน้า ลิงก์และแท็บเล็ตที่เปิด URL เดิมอยู่จะเปิดไม่ได้
+   */
   slug: string;
+  title?: string | null;
   locales: ('th' | 'en' | 'cn')[];
   meta?: {
     title?: string | null;
@@ -386,7 +400,11 @@ export interface ReviewCategory {
 export interface PositionPage {
   id: number;
   book: number | Book;
+  /**
+   * การเปลี่ยน slug จะเปลี่ยน URL ของหน้า ลิงก์และแท็บเล็ตที่เปิด URL เดิมอยู่จะเปิดไม่ได้
+   */
   slug: string;
+  title?: string | null;
   locales: ('th' | 'en' | 'cn')[];
   meta?: {
     title?: string | null;
@@ -403,7 +421,11 @@ export interface PositionPage {
 export interface FormPage {
   id: number;
   book: number | Book;
+  /**
+   * การเปลี่ยน slug จะเปลี่ยน URL ของหน้า ลิงก์และแท็บเล็ตที่เปิด URL เดิมอยู่จะเปิดไม่ได้
+   */
   slug: string;
+  title?: string | null;
   locales: ('th' | 'en' | 'cn')[];
   meta?: {
     title?: string | null;
@@ -649,6 +671,7 @@ export interface BooksSelect<T extends boolean = true> {
 export interface SlidePagesSelect<T extends boolean = true> {
   book?: T;
   slug?: T;
+  title?: T;
   locales?: T;
   meta?:
     | T
@@ -690,6 +713,7 @@ export interface SlidePagesSelect<T extends boolean = true> {
 export interface ReviewPagesSelect<T extends boolean = true> {
   book?: T;
   slug?: T;
+  title?: T;
   locales?: T;
   meta?:
     | T
@@ -748,6 +772,7 @@ export interface ReviewCategoriesSelect<T extends boolean = true> {
 export interface PositionPagesSelect<T extends boolean = true> {
   book?: T;
   slug?: T;
+  title?: T;
   locales?: T;
   meta?:
     | T
@@ -766,6 +791,7 @@ export interface PositionPagesSelect<T extends boolean = true> {
 export interface FormPagesSelect<T extends boolean = true> {
   book?: T;
   slug?: T;
+  title?: T;
   locales?: T;
   meta?:
     | T

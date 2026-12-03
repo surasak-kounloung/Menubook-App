@@ -4,9 +4,13 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { User } from '@/payload-types'
 
 import { omitsDefaults } from '../helpers/createData'
+import { expectApiError } from '../helpers/expectApiError'
+import { expectFieldError } from '../helpers/expectSlugError'
 import { createUser, getTestPayload, resetDb } from '../helpers/testPayload'
 
 let payload: Payload
+
+const THAI = /[฀-๿]/
 
 describe('locales, roles and user access', () => {
   beforeAll(async () => {
@@ -39,6 +43,27 @@ describe('locales, roles and user access', () => {
     const visible = await payload.find({ collection: 'users', user: editor, overrideAccess: false })
     expect(visible.docs.map((d) => d.id)).toEqual([editor.id])
     expect(admin.role).toBe('admin')
+  })
+
+  it('shows the back office in Thai only', () => {
+    expect(Object.keys(payload.config.i18n.supportedLanguages)).toEqual(['th'])
+    expect(payload.config.i18n.fallbackLanguage).toBe('th')
+  })
+
+  it('refuses to delete the last administrator', async () => {
+    const admin = await createUser(payload, 'admin')
+    await createUser(payload, 'editor')
+    const error = await expectApiError(payload.delete({ collection: 'users', id: admin.id }), 400, 'ผู้ดูแลระบบคนสุดท้าย')
+    expect(error.message).toMatch(THAI)
+    await createUser(payload, 'admin')
+    await payload.delete({ collection: 'users', id: admin.id })
+  })
+
+  it('refuses to demote the last administrator', async () => {
+    const admin = await createUser(payload, 'admin')
+    await expectFieldError(payload.update({ collection: 'users', id: admin.id, data: { role: 'editor' } }), 'role', 'ผู้ดูแลระบบคนสุดท้าย')
+    await createUser(payload, 'admin')
+    expect((await payload.update({ collection: 'users', id: admin.id, data: { role: 'editor' } })).role).toBe('editor')
   })
 
   it('locks an account after 5 failed logins', async () => {

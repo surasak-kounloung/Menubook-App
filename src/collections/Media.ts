@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { isStaff } from '@/access/roles'
+import { staffOnly } from '@/access/roles'
 import { mediaInUseGuard } from '@/hooks/deleteGuards'
 import { hashedFilename } from '@/lib/hashedFilename'
 import { mediaDir } from '@/lib/mediaDir'
@@ -16,12 +16,7 @@ export const Media: CollectionConfig = {
   labels: { singular: 'รูปภาพ', plural: 'รูปภาพ' },
   admin: { group: 'คลังรูป' },
   // Public pages get the files from the /media route handler; the documents themselves are for staff.
-  access: {
-    read: isStaff,
-    create: isStaff,
-    update: isStaff,
-    delete: isStaff,
-  },
+  access: staffOnly,
   hooks: {
     beforeDelete: [mediaInUseGuard],
     beforeOperation: [

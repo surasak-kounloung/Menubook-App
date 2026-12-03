@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { isStaff } from '@/access/roles'
+import { staffOnly } from '@/access/roles'
 
 import { categoriesOfSameBook } from './ReviewCategories'
 
@@ -9,7 +9,7 @@ export const Reviews: CollectionConfig = {
   labels: { singular: 'รีวิว', plural: 'รีวิว' },
   orderable: true,
   admin: { useAsTitle: 'alt', group: 'เนื้อหา', defaultColumns: ['cardImage', 'alt', 'categories', 'visible'] },
-  access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
+  access: staffOnly,
   fields: [
     { name: 'book', type: 'relationship', relationTo: 'books', required: true, index: true, label: 'สมุด' },
     { name: 'visible', type: 'checkbox', defaultValue: true, label: 'แสดง' },

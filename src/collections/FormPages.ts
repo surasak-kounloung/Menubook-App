@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { isStaff } from '@/access/roles'
+import { staffOnly } from '@/access/roles'
 import { validateHttpUrl } from '@/fields/link'
 import { pageFields } from '@/fields/page'
 import { pageInUseGuard } from '@/hooks/deleteGuards'
@@ -9,8 +9,10 @@ import { uniquePageSlug } from '@/hooks/uniquePageSlug'
 export const FormPages: CollectionConfig = {
   slug: 'form-pages',
   labels: { singular: 'หน้าแบบฟอร์ม', plural: 'หน้าแบบฟอร์ม' },
-  admin: { useAsTitle: 'slug', group: 'เนื้อหา' },
-  access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
+  admin: { useAsTitle: 'title', group: 'เนื้อหา' },
+  // A copy would keep the slug, which must be unique in its book.
+  disableDuplicate: true,
+  access: staffOnly,
   hooks: { beforeValidate: [uniquePageSlug('top-level')], beforeDelete: [pageInUseGuard] },
   fields: [
     ...pageFields(),

@@ -3,7 +3,6 @@ import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
 import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
-import { en } from '@payloadcms/translations/languages/en'
 import { th } from '@payloadcms/translations/languages/th'
 import sharp from 'sharp'
 
@@ -39,8 +38,9 @@ export default buildConfig({
     defaultLocale: 'th',
     fallback: true,
   },
+  // The back office is in Thai for every user, whatever the browser's language.
   i18n: {
-    supportedLanguages: { th, en },
+    supportedLanguages: { th },
     fallbackLanguage: 'th',
   },
   editor: lexicalEditor(),

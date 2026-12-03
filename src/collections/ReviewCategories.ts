@@ -1,6 +1,6 @@
 import { ValidationError, type CollectionBeforeValidateHook, type CollectionConfig, type FilterOptions } from 'payload'
 
-import { isStaff } from '@/access/roles'
+import { staffOnly } from '@/access/roles'
 import { categoryInUseGuard } from '@/hooks/deleteGuards'
 import { toId } from '@/lib/ids'
 import { SLUG_PATTERN } from '@/lib/urls'
@@ -31,7 +31,7 @@ const uniqueCodeInBook: CollectionBeforeValidateHook = async ({ data, originalDo
     },
   })
   if (totalDocs > 0) {
-    throw new ValidationError({ errors: [{ path: 'code', message: `รหัสหมวด "${code}" ถูกใช้แล้วในสมุดนี้ กรุณาใช้รหัสอื่น` }] })
+    throw new ValidationError({ errors: [{ path: 'code', message: `รหัสหมวด "${code}" ถูกใช้แล้วในสมุดนี้ กรุณาใช้รหัสอื่น` }] }, req.t)
   }
   return data
 }
@@ -40,7 +40,9 @@ export const ReviewCategories: CollectionConfig = {
   slug: 'review-categories',
   labels: { singular: 'หมวดรีวิว', plural: 'หมวดรีวิว' },
   admin: { useAsTitle: 'label', group: 'เนื้อหา' },
-  access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
+  // A copy would keep the code, which must be unique in its book.
+  disableDuplicate: true,
+  access: staffOnly,
   hooks: { beforeValidate: [uniqueCodeInBook], beforeDelete: [categoryInUseGuard] },
   fields: [
     { name: 'book', type: 'relationship', relationTo: 'books', required: true, index: true, label: 'สมุด' },

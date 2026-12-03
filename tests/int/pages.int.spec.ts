@@ -96,6 +96,23 @@ describe('slide, position and form pages', () => {
     })
     expect(page.slides![0].hotspots).toHaveLength(1)
   })
+  it('titles pages in the back office with their slug and book name, so pages of two books differ', async () => {
+    const inMain = await payload.create({ collection: 'slide-pages', data: { locales: ALL, book: main.id, slug: 'promotion' } })
+    const inCool = await payload.create({ collection: 'slide-pages', data: { locales: ALL, book: cool.id, slug: 'promotion' } })
+    expect(inMain.title).toBe('promotion (main)')
+    expect(inCool.title).toBe('promotion (coolyag)')
+    const renamed = await payload.update({ collection: 'slide-pages', id: inCool.id, data: { slug: 'promo' } })
+    expect(renamed.title).toBe('promo (coolyag)')
+  })
+  it('titles every page collection and uses the title in pickers', async () => {
+    const position = await payload.create({ collection: 'position-pages', data: { locales: ALL, book: cool.id, slug: 'armpits' } })
+    const form = await payload.create({ collection: 'form-pages', data: { locales: ALL, book: cool.id, slug: 'evaluation-form', formActionUrl: 'https://example.com/form' } })
+    const review = await payload.create({ collection: 'review-pages', data: { locales: ALL, book: main.id, slug: 'reviews' } })
+    expect([position.title, form.title, review.title]).toEqual(['armpits (coolyag)', 'evaluation-form (coolyag)', 'reviews (main)'])
+    for (const slug of ['slide-pages', 'review-pages', 'position-pages', 'form-pages'] as const) {
+      expect(payload.collections[slug].config.admin.useAsTitle, slug).toBe('title')
+    }
+  })
   it('keeps a version history for slide pages', async () => {
     const page = await payload.create({ collection: 'slide-pages', data: { locales: ALL, book: cool.id, slug: 'promotion' } })
     await payload.update({ collection: 'slide-pages', id: page.id, data: { slug: 'promo' } })
@@ -109,6 +126,11 @@ describe('slide, position and form pages', () => {
         payload.create({ collection: 'form-pages', data: { locales: ALL, book: cool.id, slug: 'promotion', formActionUrl: 'https://docs.google.com/forms/x' } }),
         'ซ้ำกับหน้าสไลด์ที่มีอยู่แล้วในสมุดนี้ (พื้นที่ระดับบน)',
       )
+    })
+    it('reports a slug clash with a Thai message from the first line on', async () => {
+      await payload.create({ collection: 'slide-pages', data: { locales: ALL, book: cool.id, slug: 'promotion' } })
+      const error = await expectSlugError(payload.create({ collection: 'slide-pages', data: { locales: ALL, book: cool.id, slug: 'promotion' } }), 'ซ้ำกับหน้าสไลด์')
+      expect(error.message).toMatch(/^[฀-๿]/)
     })
     it('names the position space when a position slug is duplicated', async () => {
       await payload.create({ collection: 'position-pages', data: { locales: ALL, book: cool.id, slug: 'armpits' } })

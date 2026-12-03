@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { isStaff } from '@/access/roles'
+import { staffOnly } from '@/access/roles'
 import { pageFields } from '@/fields/page'
 import { pageInUseGuard } from '@/hooks/deleteGuards'
 import { uniquePageSlug } from '@/hooks/uniquePageSlug'
@@ -10,8 +10,10 @@ import { categoriesOfSameBook } from './ReviewCategories'
 export const ReviewPages: CollectionConfig = {
   slug: 'review-pages',
   labels: { singular: 'หน้ารีวิว', plural: 'หน้ารีวิว' },
-  admin: { useAsTitle: 'slug', group: 'เนื้อหา' },
-  access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
+  admin: { useAsTitle: 'title', group: 'เนื้อหา' },
+  // A copy would keep the slug, which must be unique in its book.
+  disableDuplicate: true,
+  access: staffOnly,
   hooks: { beforeValidate: [uniquePageSlug('top-level')], beforeDelete: [pageInUseGuard] },
   fields: [
     ...pageFields(),

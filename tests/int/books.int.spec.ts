@@ -1,11 +1,14 @@
 import type { Payload } from 'payload'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
+import { expectApiError } from '../helpers/expectApiError'
 import { expectFieldError, expectSlugError } from '../helpers/expectSlugError'
 import { makeImage, uploadImage } from '../helpers/images'
 import { createUser, getTestPayload, resetDb } from '../helpers/testPayload'
 
 let payload: Payload
+
+const THAI_START = /^[฀-๿]/
 
 const base = { name: 'Cool YAG', slug: 'coolyag', isRoot: false, homeLayout: 'coolyag' as const }
 
@@ -27,6 +30,27 @@ describe('books and site settings', () => {
   it('allows only one root book', async () => {
     await payload.create({ collection: 'books', data: { name: 'หลัก', slug: 'main', isRoot: true, homeLayout: 'main' } })
     await expect(payload.create({ collection: 'books', data: { ...base, isRoot: true } })).rejects.toThrow()
+  })
+  it('reports a second root book with a Thai message from the first line on', async () => {
+    await payload.create({ collection: 'books', data: { name: 'หลัก', slug: 'main', isRoot: true, homeLayout: 'main' } })
+    const error = await expectFieldError(payload.create({ collection: 'books', data: { ...base, isRoot: true } }), 'isRoot', 'มีสมุดหลักอยู่แล้ว')
+    expect(error.message).toMatch(THAI_START)
+  })
+  it('lets only admins choose the root book', async () => {
+    const editor = await createUser(payload, 'editor')
+    const admin = await createUser(payload, 'admin', 'admin-root@test.local')
+    const byEditor = await payload.create({ collection: 'books', data: { ...base, isRoot: true }, user: editor, overrideAccess: false })
+    expect(byEditor.isRoot).toBe(false)
+    const main = await payload.create({ collection: 'books', data: { name: 'หลัก', slug: 'main', isRoot: true, homeLayout: 'main' } })
+    expect((await payload.update({ collection: 'books', id: main.id, data: { isRoot: false }, user: editor, overrideAccess: false })).isRoot).toBe(true)
+    expect((await payload.update({ collection: 'books', id: main.id, data: { isRoot: false }, user: admin, overrideAccess: false })).isRoot).toBe(false)
+  })
+  it('turns off Duplicate wherever the copied slug or code would be rejected', async () => {
+    for (const slug of ['books', 'slide-pages', 'review-pages', 'position-pages', 'form-pages', 'review-categories'] as const) {
+      expect(payload.collections[slug].config.disableDuplicate, slug).toBe(true)
+    }
+    const book = await payload.create({ collection: 'books', data: base })
+    await expectApiError(payload.duplicate({ collection: 'books', id: book.id }), 400, 'cannot be duplicated')
   })
   it('keeps navigation separate per language', async () => {
     const book = await payload.create({ collection: 'books', locale: 'th', data: { ...base, nav: [{ label: 'หน้าแรก', link: { type: 'external', url: 'https://example.com' } }, { label: 'โปรโมชั่น', link: { type: 'external', url: 'https://example.com/p' } }] } })

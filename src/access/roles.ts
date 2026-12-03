@@ -12,3 +12,11 @@ export const isStaff: Access = ({ req: { user } }) => Boolean(user)
 export const isAdmin: Access = ({ req: { user } }) => user?.role === 'admin'
 
 export const isAdminField: FieldAccess = ({ req: { user } }) => user?.role === 'admin'
+
+/** Collection access for content that only signed-in staff may read or change. */
+export const staffOnly: { read: Access; create: Access; update: Access; delete: Access } = {
+  read: isStaff,
+  create: isStaff,
+  update: isStaff,
+  delete: isStaff,
+}

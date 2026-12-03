@@ -1,6 +1,6 @@
 import type { CollectionConfig, NumberField } from 'payload'
 
-import { isStaff } from '@/access/roles'
+import { isStaff, staffOnly } from '@/access/roles'
 import { linkField } from '@/fields/link'
 import { pageFields } from '@/fields/page'
 import { pageInUseGuard } from '@/hooks/deleteGuards'
@@ -18,9 +18,11 @@ const box = (name: string, label: string): NumberField => ({
 export const SlidePages: CollectionConfig = {
   slug: 'slide-pages',
   labels: { singular: 'หน้าสไลด์', plural: 'หน้าสไลด์' },
-  admin: { useAsTitle: 'slug', group: 'เนื้อหา' },
+  admin: { useAsTitle: 'title', group: 'เนื้อหา' },
+  // A copy would keep the slug, which must be unique in its book.
+  disableDuplicate: true,
   versions: { maxPerDoc: 20 },
-  access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff, readVersions: isStaff },
+  access: { ...staffOnly, readVersions: isStaff },
   hooks: { beforeValidate: [uniquePageSlug('top-level')], beforeDelete: [pageInUseGuard] },
   fields: [
     ...pageFields(),

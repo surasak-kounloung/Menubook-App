@@ -70,12 +70,9 @@ export async function createUser(payload: Payload, role: Role, email?: string): 
     overrideAccess: true,
   })
   if (user.role === role) return user
-  return payload.update({
-    collection: 'users',
-    id: user.id,
-    data: { role },
-    overrideAccess: true,
-  })
+  // The app refuses to demote its only administrator; tests sometimes need a database with no administrator.
+  await payload.db.updateOne({ collection: 'users', id: user.id, data: { role } })
+  return payload.findByID({ collection: 'users', id: user.id, overrideAccess: true })
 }
 
 /** Creates a book whose name is derived from its slug. */
