@@ -5,6 +5,7 @@ import React from 'react'
 import { FormView } from '@/components/public/FormView'
 import { HomeView } from '@/components/public/HomeView'
 import { PositionView } from '@/components/public/PositionView'
+import { ReviewsView } from '@/components/public/ReviewsView'
 import { SiteHeader } from '@/components/public/SiteHeader'
 import { SlidesView } from '@/components/public/SlidesView'
 import { getPageView } from '@/public/getPageView'
@@ -35,9 +36,8 @@ function PageMain({ view }: { view: Exclude<PageView, SlidesPageView> }): React.
       return <PositionView view={view} />
     case 'form':
       return <FormView view={view} />
-    default:
-      // Reviews pages get their content in a later task.
-      return <main className="main"></main>
+    case 'reviews':
+      return <ReviewsView view={view} />
   }
 }
 
