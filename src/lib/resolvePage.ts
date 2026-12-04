@@ -40,7 +40,7 @@ export async function resolvePage(payload: Payload, segments: string[]): Promise
   const listed = bookSlug === null ? root : nonRoot.find((candidate) => candidate.slug === bookSlug)
   if (!listed) return null
   // The list above only serves routing; the page gets the book read in the path's language with relations populated.
-  const book = await payload.findByID({ collection: 'books', id: listed.id, locale, depth: 2, overrideAccess: true })
+  const book = await payload.findByID({ collection: 'books', id: listed.id, locale, depth: 1, overrideAccess: true })
 
   if (pagePath.length === 0) return { type: 'home', book, locale }
 
@@ -49,7 +49,7 @@ export async function resolvePage(payload: Payload, segments: string[]): Promise
       collection,
       where: { and: [{ book: { equals: book.id } }, { slug: { equals: slug } }] },
       locale,
-      depth: 2,
+      depth: 1,
       limit: 1,
       overrideAccess: true,
     })
