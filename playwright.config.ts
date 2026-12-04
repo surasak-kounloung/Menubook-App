@@ -14,6 +14,8 @@ loadEnv({ path: 'test.env', override: true })
  */
 export default defineConfig({
   testDir: './tests/e2e',
+  // The cache tests need `next build && next start` (`next dev` keeps no cache): `npm run test:e2e:prod` runs them.
+  testIgnore: ['**/public-cache.e2e.spec.ts'],
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
   /* Retry on CI only */

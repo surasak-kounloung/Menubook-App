@@ -1,6 +1,8 @@
 import type { CollectionConfig } from 'payload'
 
 import { staffOnly } from '@/access/roles'
+import { revalidatePublicAfterChange, revalidatePublicAfterDelete } from '@/hooks/revalidatePublic'
+import { previewPath } from '@/lib/previewPath'
 
 import { categoriesOfSameBook } from './ReviewCategories'
 
@@ -8,8 +10,14 @@ export const Reviews: CollectionConfig = {
   slug: 'reviews',
   labels: { singular: 'รีวิว', plural: 'รีวิว' },
   orderable: true,
-  admin: { useAsTitle: 'alt', group: 'เนื้อหา', defaultColumns: ['cardImage', 'alt', 'categories', 'visible'] },
+  admin: {
+    useAsTitle: 'alt',
+    group: 'เนื้อหา',
+    defaultColumns: ['cardImage', 'alt', 'categories', 'visible'],
+    preview: (doc, { locale, req }) => previewPath(req.payload, 'reviews', doc, locale),
+  },
   access: staffOnly,
+  hooks: { afterChange: [revalidatePublicAfterChange], afterDelete: [revalidatePublicAfterDelete] },
   fields: [
     { name: 'book', type: 'relationship', relationTo: 'books', required: true, index: true, label: 'สมุด' },
     { name: 'visible', type: 'checkbox', defaultValue: true, label: 'แสดง' },

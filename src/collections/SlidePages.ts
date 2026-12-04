@@ -4,7 +4,9 @@ import { isStaff, staffOnly } from '@/access/roles'
 import { linkField } from '@/fields/link'
 import { pageFields } from '@/fields/page'
 import { pageInUseGuard } from '@/hooks/deleteGuards'
+import { revalidatePublicAfterChange, revalidatePublicAfterDelete } from '@/hooks/revalidatePublic'
 import { uniquePageSlug } from '@/hooks/uniquePageSlug'
+import { previewPath } from '@/lib/previewPath'
 
 const box = (name: string, label: string): NumberField => ({
   name,
@@ -18,12 +20,17 @@ const box = (name: string, label: string): NumberField => ({
 export const SlidePages: CollectionConfig = {
   slug: 'slide-pages',
   labels: { singular: 'หน้าสไลด์', plural: 'หน้าสไลด์' },
-  admin: { useAsTitle: 'title', group: 'เนื้อหา' },
+  admin: { useAsTitle: 'title', group: 'เนื้อหา', preview: (doc, { locale, req }) => previewPath(req.payload, 'slide-pages', doc, locale) },
   // A copy would keep the slug, which must be unique in its book.
   disableDuplicate: true,
   versions: { maxPerDoc: 20 },
   access: { ...staffOnly, readVersions: isStaff },
-  hooks: { beforeValidate: [uniquePageSlug('top-level')], beforeDelete: [pageInUseGuard] },
+  hooks: {
+    beforeValidate: [uniquePageSlug('top-level')],
+    beforeDelete: [pageInUseGuard],
+    afterChange: [revalidatePublicAfterChange],
+    afterDelete: [revalidatePublicAfterDelete],
+  },
   fields: [
     ...pageFields(),
     {

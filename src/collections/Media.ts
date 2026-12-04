@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { staffOnly } from '@/access/roles'
 import { mediaInUseGuard } from '@/hooks/deleteGuards'
+import { revalidatePublicAfterChange, revalidatePublicAfterDelete } from '@/hooks/revalidatePublic'
 import { hashedFilename } from '@/lib/hashedFilename'
 import { mediaDir } from '@/lib/mediaDir'
 
@@ -19,6 +20,8 @@ export const Media: CollectionConfig = {
   access: staffOnly,
   hooks: {
     beforeDelete: [mediaInUseGuard],
+    afterChange: [revalidatePublicAfterChange],
+    afterDelete: [revalidatePublicAfterDelete],
     beforeOperation: [
       ({ operation, req }) => {
         if ((operation === 'create' || operation === 'update') && req.file) {

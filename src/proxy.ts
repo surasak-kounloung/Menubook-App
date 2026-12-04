@@ -6,11 +6,13 @@ import { NextResponse, type NextRequest } from 'next/server'
  * - redirects a missing trailing slash (308, query kept),
  * - rewrites the slash form to the route without the slash,
  * - never lets a doubled slash through to a page,
- * - answers 404 to a path that is not valid percent-encoding (Next itself would answer 400, or 500 in production).
+ * - answers 404 to a path that is not valid percent-encoding (Next itself would answer 400, or 500 in production),
+ * - marks every public page `Cache-Control: no-cache`: the server keeps the rendered page (ISR) and clears it on every
+ *   save, so browsers and Cloudflare must ask again each time instead of keeping their own copy.
  */
 export function proxy(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl
-  if (pathname === '/') return NextResponse.next()
+  if (pathname === '/') return publicPage(NextResponse.next())
   if (!isDecodable(pathname)) return new NextResponse('Not Found', { status: 404 })
 
   const lastSegment = pathname.split('/').filter(Boolean).pop() ?? ''
@@ -24,7 +26,13 @@ export function proxy(request: NextRequest): NextResponse {
   }
   const url = request.nextUrl.clone()
   url.pathname = pathname.slice(0, -1)
-  return NextResponse.rewrite(url)
+  return publicPage(NextResponse.rewrite(url))
+}
+
+/** `no-cache` rather than `no-store`: a stored page that is checked before reuse keeps the back-forward cache working. */
+function publicPage(response: NextResponse): NextResponse {
+  response.headers.set('Cache-Control', 'no-cache')
+  return response
 }
 
 function isDecodable(pathname: string): boolean {

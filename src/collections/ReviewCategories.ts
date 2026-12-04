@@ -2,6 +2,7 @@ import { ValidationError, type CollectionBeforeValidateHook, type CollectionConf
 
 import { staffOnly } from '@/access/roles'
 import { categoryInUseGuard } from '@/hooks/deleteGuards'
+import { revalidatePublicAfterChange, revalidatePublicAfterDelete } from '@/hooks/revalidatePublic'
 import { toId } from '@/lib/ids'
 import { SLUG_PATTERN } from '@/lib/urls'
 
@@ -43,7 +44,12 @@ export const ReviewCategories: CollectionConfig = {
   // A copy would keep the code, which must be unique in its book.
   disableDuplicate: true,
   access: staffOnly,
-  hooks: { beforeValidate: [uniqueCodeInBook], beforeDelete: [categoryInUseGuard] },
+  hooks: {
+    beforeValidate: [uniqueCodeInBook],
+    beforeDelete: [categoryInUseGuard],
+    afterChange: [revalidatePublicAfterChange],
+    afterDelete: [revalidatePublicAfterDelete],
+  },
   fields: [
     { name: 'book', type: 'relationship', relationTo: 'books', required: true, index: true, label: 'สมุด' },
     {

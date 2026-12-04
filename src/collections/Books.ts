@@ -4,18 +4,25 @@ import { isAdminField, isStaff, staffOnly } from '@/access/roles'
 import { linkField } from '@/fields/link'
 import { SEO_GROUP_LABEL, SLUG_CHANGE_WARNING } from '@/fields/page'
 import { bookInUseGuard } from '@/hooks/deleteGuards'
+import { revalidatePublicAfterChange, revalidatePublicAfterDelete } from '@/hooks/revalidatePublic'
 import { bookSlugNotRootPage } from '@/hooks/uniquePageSlug'
+import { previewPath } from '@/lib/previewPath'
 import { RESERVED_BOOK_SLUGS, SLUG_PATTERN } from '@/lib/urls'
 
 export const Books: CollectionConfig = {
   slug: 'books',
   labels: { singular: 'สมุดเมนู', plural: 'สมุดเมนู' },
-  admin: { useAsTitle: 'name', group: 'เนื้อหา' },
+  admin: { useAsTitle: 'name', group: 'เนื้อหา', preview: (doc, { locale, req }) => previewPath(req.payload, 'books', doc, locale) },
   // A copy would keep the slug, which must be unique.
   disableDuplicate: true,
   versions: { maxPerDoc: 20 },
   access: { ...staffOnly, readVersions: isStaff },
-  hooks: { beforeValidate: [bookSlugNotRootPage], beforeDelete: [bookInUseGuard] },
+  hooks: {
+    beforeValidate: [bookSlugNotRootPage],
+    beforeDelete: [bookInUseGuard],
+    afterChange: [revalidatePublicAfterChange],
+    afterDelete: [revalidatePublicAfterDelete],
+  },
   fields: [
     { name: 'name', type: 'text', required: true, label: 'ชื่อสมุด' },
     {

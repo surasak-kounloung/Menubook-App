@@ -4,16 +4,23 @@ import { staffOnly } from '@/access/roles'
 import { validateHttpUrl } from '@/fields/link'
 import { pageFields } from '@/fields/page'
 import { pageInUseGuard } from '@/hooks/deleteGuards'
+import { revalidatePublicAfterChange, revalidatePublicAfterDelete } from '@/hooks/revalidatePublic'
 import { uniquePageSlug } from '@/hooks/uniquePageSlug'
+import { previewPath } from '@/lib/previewPath'
 
 export const FormPages: CollectionConfig = {
   slug: 'form-pages',
   labels: { singular: 'หน้าแบบฟอร์ม', plural: 'หน้าแบบฟอร์ม' },
-  admin: { useAsTitle: 'title', group: 'เนื้อหา' },
+  admin: { useAsTitle: 'title', group: 'เนื้อหา', preview: (doc, { locale, req }) => previewPath(req.payload, 'form-pages', doc, locale) },
   // A copy would keep the slug, which must be unique in its book.
   disableDuplicate: true,
   access: staffOnly,
-  hooks: { beforeValidate: [uniquePageSlug('top-level')], beforeDelete: [pageInUseGuard] },
+  hooks: {
+    beforeValidate: [uniquePageSlug('top-level')],
+    beforeDelete: [pageInUseGuard],
+    afterChange: [revalidatePublicAfterChange],
+    afterDelete: [revalidatePublicAfterDelete],
+  },
   fields: [
     ...pageFields(),
     { name: 'heading', type: 'text', localized: true, label: 'หัวข้อ' },

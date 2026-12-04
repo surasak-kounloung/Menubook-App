@@ -38,6 +38,7 @@ export async function seedAdminFixtures(): Promise<{
     },
     overrideAccess: true,
   })
+  await revalidatePublicCache()
 
   return {
     adminEmail: admin.email,
@@ -86,6 +87,7 @@ export async function seedRoutingFixtures(): Promise<{ thaiFilename: string; sym
     const data = await makeImage({ width: 600, height: 800, format: 'webp', seed: index + 10 })
     odd.push((await uploadImage(payload, name, data, 'image/webp')).filename ?? '')
   }
+  await revalidatePublicCache()
   return { thaiFilename: stored[0], symbolFilename: stored[1], oddFilenames: odd }
 }
 
@@ -93,7 +95,33 @@ export async function seedRoutingFixtures(): Promise<{ thaiFilename: string; sym
 export async function seedPublicFixtures(): Promise<SeededSite> {
   const payload = await getTestPayload()
   await resetDb(payload)
-  return seedPublicSite(payload)
+  const site = await seedPublicSite(payload)
+  await revalidatePublicCache()
+  return site
+}
+
+const SERVER = 'http://localhost:3000'
+const CACHE_ADMIN_EMAIL = 'cache-e2e@test.local'
+
+/**
+ * Clears the public-page cache of the server under test. The seed functions write the database from the test process,
+ * where the back office's own cache clearing cannot reach the server, so they call this when they are done.
+ */
+export async function revalidatePublicCache(): Promise<void> {
+  const payload = await getTestPayload()
+  const { totalDocs } = await payload.count({ collection: 'users', where: { email: { equals: CACHE_ADMIN_EMAIL } }, overrideAccess: true })
+  if (totalDocs === 0) await createUser(payload, 'admin', CACHE_ADMIN_EMAIL)
+
+  const login = await fetch(`${SERVER}/api/users/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: CACHE_ADMIN_EMAIL, password: TEST_PASSWORD }),
+  })
+  if (login.status !== 200) throw new Error(`revalidatePublicCache: login answered ${login.status}: ${await login.text()}`)
+  const { token } = (await login.json()) as { token: string }
+
+  const res = await fetch(`${SERVER}/api/public-cache/revalidate`, { method: 'POST', headers: { Authorization: `JWT ${token}` } })
+  if (res.status !== 200) throw new Error(`revalidatePublicCache: /api/public-cache/revalidate answered ${res.status}: ${await res.text()}`)
 }
 
 /**

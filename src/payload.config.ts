@@ -15,6 +15,7 @@ import { PositionPages } from './collections/PositionPages'
 import { FormPages } from './collections/FormPages'
 import { Users } from './collections/Users'
 import { Media } from './collections/Media'
+import { revalidatePublicEndpoint } from './endpoints/revalidatePublic'
 import { SiteSettings } from './globals/SiteSettings'
 
 const filename = fileURLToPath(import.meta.url)
@@ -29,6 +30,7 @@ export default buildConfig({
   },
   collections: [Books, SlidePages, ReviewPages, Reviews, ReviewCategories, PositionPages, FormPages, Media, Users],
   globals: [SiteSettings],
+  endpoints: [revalidatePublicEndpoint],
   localization: {
     locales: [
       { code: 'th', label: 'ไทย' },
@@ -42,6 +44,8 @@ export default buildConfig({
   i18n: {
     supportedLanguages: { th },
     fallbackLanguage: 'th',
+    // The back office's link to the public page of the document being edited.
+    translations: { th: { version: { preview: 'ดูหน้าเว็บ' } } },
   },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',

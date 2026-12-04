@@ -40,6 +40,7 @@ Tests use the `menubook_test` database (settings in `test.env`).
 npm run test:int            # Vitest integration tests
 npx playwright install chromium   # once
 npm run test:e2e            # Playwright e2e tests (starts its own dev server on port 3000)
+npm run test:e2e:prod       # the same tests plus the cache tests, on a production build (next build && next start)
 ```
 
 ## นำเข้าข้อมูลจากเว็บเดิม (`migrate:legacy`)
@@ -158,6 +159,48 @@ rsync -av --files-from=.tmp/migration/missing-wp-uploads.txt user@server:/path/t
 
 แตกไฟล์หรือวางไฟล์ไว้ในโฟลเดอร์เดียวโดยคงโครงสร้างโฟลเดอร์ย่อยเดิม (เช่น `.tmp/wp-uploads/2024/04/รูป.jpg`)
 แล้วรัน `--dry-run --wp-uploads .tmp/wp-uploads` อีกครั้ง: `missing-wp-uploads.txt` ควรว่าง
+
+## หน้าเว็บสาธารณะและ cache
+
+หน้าเว็บสาธารณะใช้ ISR ของ Next.js: แต่ละ URL ถูกสร้างจากฐานข้อมูลเมื่อมีคนเปิดครั้งแรก แล้วเซิร์ฟเวอร์เก็บหน้าที่สร้างแล้วไว้
+ตอบครั้งต่อ ๆ ไปโดยไม่อ่านฐานข้อมูลอีก (URL ที่ไม่มีหน้าก็ถูกเก็บเป็น 404 เช่นกัน) ไม่มีหน้าใดถูกสร้างไว้ตอน `npm run build`
+
+- ทุกครั้งที่บันทึกหรือลบในหลังบ้าน (สมุด หน้าทุกชนิด รีวิว หมวดรีวิว รูปภาพ และตั้งค่าเว็บไซต์) รวมถึงการเขียนผ่าน REST API
+  ของเซิร์ฟเวอร์เดียวกัน ระบบล้าง cache ของหน้าสาธารณะทุกหน้า การเปิดหน้าครั้งถัดไปจึงเห็นข้อมูลใหม่ทันที
+- ถ้าการล้าง cache ครั้งใดพลาด หน้าจะถูกสร้างใหม่เองเมื่อเก็บไว้ครบหนึ่งชั่วโมง (`revalidate = 3600`)
+- cache อยู่ในหน่วยความจำของเซิร์ฟเวอร์เท่านั้น ไม่เขียนลงดิสก์ (`isrFlushToDisk: false` ใน `next.config.ts`) การรีสตาร์ตเซิร์ฟเวอร์จึงล้าง cache ทั้งหมด
+  และแต่ละหน้าจะถูกสร้างใหม่จากฐานข้อมูลเมื่อมีคนเปิดครั้งแรกหลังจากนั้น
+- ทุกหน้าสาธารณะตอบพร้อม `Cache-Control: no-cache` เบราว์เซอร์และ Cloudflare จึงต้องถามเซิร์ฟเวอร์ทุกครั้งแทนการใช้สำเนาของตัวเอง
+  (ไม่ใช้ `no-store` เพราะจะปิด back-forward cache ของเบราว์เซอร์ กดย้อนกลับจากหน้าตำแหน่งแล้วสไลด์จะเริ่มที่รูปแรก)
+- `npm run dev` ไม่เก็บ cache เลย ทุกครั้งที่เปิดหน้าจะอ่านฐานข้อมูลใหม่
+- ปุ่ม "ดูหน้าเว็บ" ในหน้าแก้ไขของหลังบ้าน (สมุด หน้าทุกชนิด รีวิว และตั้งค่าเว็บไซต์) เปิดหน้าสาธารณะของเอกสารนั้นในภาษาที่กำลังแก้
+
+**หลังเขียนฐานข้อมูลจากนอกเซิร์ฟเวอร์ ต้องล้าง cache เอง:** การล้างอัตโนมัติเกิดขึ้นในโปรเซสของเซิร์ฟเวอร์ที่ให้บริการเว็บเท่านั้น
+คำสั่งที่รันแยกต่างหาก เช่น `npm run migrate:legacy` เขียนฐานข้อมูลจากอีกโปรเซส จึงล้าง cache ของเซิร์ฟเวอร์ไม่ได้
+หน้าเว็บจะยังแสดงข้อมูลเดิมได้นานถึงหนึ่งชั่วโมง หลังนำเข้าข้อมูลทุกครั้ง ให้เรียก endpoint ล้าง cache ด้วยบัญชีผู้ดูแลระบบ (บทบาท `admin`):
+
+```bash
+# แทน <URL ของเว็บ> (บนเซิร์ฟเวอร์เอง เช่น http://localhost:3000) อีเมล และรหัสผ่านด้วยค่าจริง
+TOKEN=$(curl -s -X POST <URL ของเว็บ>/api/users/login -H 'Content-Type: application/json' \
+  -d '{"email":"<อีเมลผู้ดูแลระบบ>","password":"<รหัสผ่าน>"}' | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).token')
+curl -s -X POST <URL ของเว็บ>/api/public-cache/revalidate -H "Authorization: JWT $TOKEN"
+```
+
+คำตอบ `{"revalidated":true}` (สถานะ 200) แปลว่าล้างแล้ว ถ้าไม่ได้เข้าสู่ระบบหรือบัญชีไม่ใช่ผู้ดูแลระบบ จะได้สถานะ 403
+`{"message":"ต้องเป็นผู้ดูแลระบบ"}` (ถ้าเข้าสู่ระบบไม่สำเร็จ `TOKEN` จะเป็น `undefined` และได้ 403 เช่นกัน)
+
+**ทดสอบ cache (`npm run test:e2e:prod`):** `npm run test:e2e` รันบน `next dev` ซึ่งไม่มี cache การทดสอบ cache
+(`tests/e2e/public-cache.e2e.spec.ts`) จึงรันเฉพาะใน `npm run test:e2e:prod` ซึ่งรัน `npm run build && npm run start`
+บน port 3000 ด้วยค่าใน `test.env` (ฐานข้อมูล `menubook_test`) แล้วรันการทดสอบผ่านเบราว์เซอร์ทุกไฟล์รวมไฟล์ cache
+
+```bash
+npm run test:e2e:prod                  # ทุกไฟล์ (build ก่อน จึงใช้เวลาหลายนาที)
+npm run test:e2e:prod -- public-cache  # เฉพาะการทดสอบ cache
+```
+
+port 3000 ต้องว่างก่อนรัน และคำสั่งนี้เขียนผลของ `next build` ทับโฟลเดอร์ `.next` เดิม (`next dev` ใช้ `.next/dev` แยกต่างหาก)
+ฟังก์ชัน seed ของการทดสอบเขียนฐานข้อมูลจากโปรเซสของการทดสอบ จึงเรียก `revalidatePublicCache()` (`tests/helpers/e2e.ts`)
+ซึ่งเข้าสู่ระบบด้วยผู้ใช้ `cache-e2e@test.local` แล้วเรียก endpoint ข้างบนทุกครั้งที่ seed เสร็จ
 
 ## Notes for later plans
 

@@ -12,8 +12,14 @@ import { getPageView } from '@/public/getPageView'
 import { metadataFor, styleKindOf, viewportFor } from '@/public/head'
 import type { PageView, SlidesPageView } from '@/public/types'
 
-// Rendered on every request until the public pages get ISR caching (Task 7).
-export const dynamic = 'force-dynamic'
+// ISR: a page is rendered on its first visit and then served from the cache. Every save in the back office clears the
+// cache (src/hooks/revalidatePublic.ts); the hour is only a safety net for a clear that did not happen.
+export const revalidate = 3600
+// No page is rendered at build time: every URL, a 404 included, is rendered on its first visit.
+export const dynamicParams = true
+export function generateStaticParams(): { path?: string[] }[] {
+  return []
+}
 
 type Props = { params: Promise<{ path?: string[] }> }
 

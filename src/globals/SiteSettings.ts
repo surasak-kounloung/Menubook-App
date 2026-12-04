@@ -1,6 +1,8 @@
 import type { GlobalConfig } from 'payload'
 
 import { isAdmin, isStaff } from '@/access/roles'
+import { revalidatePublicAfterGlobalChange } from '@/hooks/revalidatePublic'
+import { previewPath } from '@/lib/previewPath'
 
 export const SiteSettings: GlobalConfig = {
   slug: 'site-settings',
@@ -8,8 +10,10 @@ export const SiteSettings: GlobalConfig = {
   admin: {
     group: 'ระบบ',
     hidden: ({ user }) => user?.role !== 'admin',
+    preview: (doc, { locale, req }) => previewPath(req.payload, 'site-settings', doc, locale),
   },
   access: { read: isStaff, update: isAdmin },
+  hooks: { afterChange: [revalidatePublicAfterGlobalChange] },
   fields: [
     { name: 'logo', type: 'upload', relationTo: 'media', label: 'โลโก้' },
     { name: 'favicon', type: 'upload', relationTo: 'media', label: 'favicon' },

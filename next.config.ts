@@ -9,6 +9,12 @@ const dirname = path.dirname(__filename)
 const nextConfig: NextConfig = {
   // Public URLs keep their trailing slash; src/proxy.ts handles it. Never use `trailingSlash: true`: it would also affect /admin and /api.
   skipTrailingSlashRedirect: true,
+  experimental: {
+    // The ISR cache of the public pages stays in memory. A disk cache names its files after the URL path, and on a
+    // case-insensitive filesystem (Windows) `/EN/` and `/en/` share one file, so one could be served as the other.
+    // Tests and production run this same configuration.
+    isrFlushToDisk: false,
+  },
   webpack: (webpackConfig) => {
     webpackConfig.resolve.extensionAlias = {
       '.cjs': ['.cts', '.cjs'],
