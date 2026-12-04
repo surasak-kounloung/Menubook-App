@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { pickImage } from '@/lib/mediaUrl'
 
-import { seedPublicFixtures } from '../helpers/e2e'
+import { seedPublicFixtures, waitForHydration } from '../helpers/e2e'
 import type { SeededSite } from '../helpers/publicSite'
 
 let site: SeededSite
@@ -28,6 +28,7 @@ test('main home: background from the back office, banners with dots, image butto
 
 test('main home: a dot selects its banner', async ({ page }) => {
   await page.goto('/')
+  await waitForHydration(page, '.section-banner-slide .flickity-page-dots li.dot')
   await dots(page).nth(1).click()
   await expect(dots(page).nth(1)).toHaveClass(/is-selected/)
   await expect(banners(page).nth(1)).toHaveClass(/is-selected/)
@@ -42,8 +43,11 @@ test('main home: banners advance every 6 seconds', async ({ page }) => {
 
 test('main home: dragging past the last banner wraps to the first', async ({ page }) => {
   await page.goto('/')
+  await waitForHydration(page, '.section-banner-slide .flickity-page-dots li.dot')
   await dots(page).nth(1).click()
   await expect(dots(page).nth(1)).toHaveClass(/is-selected/)
+  // The dot click scrolls the page, and the fixed header would cover the banner's centre.
+  await page.evaluate(() => window.scrollTo(0, 0))
   const box = await page.locator('.banner-slide-list').boundingBox()
   if (!box) throw new Error('no banner box')
   await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2)

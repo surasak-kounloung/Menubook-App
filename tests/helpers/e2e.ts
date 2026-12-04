@@ -95,3 +95,14 @@ export async function seedPublicFixtures(): Promise<SeededSite> {
   await resetDb(payload)
   return seedPublicSite(payload)
 }
+
+/**
+ * Wait until React has hydrated the element matching `selector` (its event handlers are live).
+ * On `next dev` a click sent right after `page.goto` can land before hydration and be lost.
+ */
+export async function waitForHydration(page: Page, selector: string): Promise<void> {
+  await page.waitForFunction((sel) => {
+    const el = document.querySelector(sel)
+    return el !== null && Object.keys(el).some((key) => key.startsWith('__reactProps$'))
+  }, selector)
+}
