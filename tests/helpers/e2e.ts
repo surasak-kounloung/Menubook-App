@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test'
 
 import { getTestPayload, resetDb, createUser, createBook, TEST_PASSWORD } from './testPayload'
 import { makeImage, uploadImage } from './images'
+import { seedPublicSite, type SeededSite } from './publicSite'
 
 export async function seedAdminFixtures(): Promise<{
   adminEmail: string
@@ -86,4 +87,11 @@ export async function seedRoutingFixtures(): Promise<{ thaiFilename: string; sym
     odd.push((await uploadImage(payload, name, data, 'image/webp')).filename ?? '')
   }
   return { thaiFilename: stored[0], symbolFilename: stored[1], oddFilenames: odd }
+}
+
+/** Empties the test database and writes the public site the public-page browser tests read. */
+export async function seedPublicFixtures(): Promise<SeededSite> {
+  const payload = await getTestPayload()
+  await resetDb(payload)
+  return seedPublicSite(payload)
 }

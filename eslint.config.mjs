@@ -25,6 +25,14 @@ const eslintConfig = [
     },
   },
   {
+    // Spec 4.3: every image size is made when the image is uploaded, never when a page is opened, so the public pages
+    // use plain <img> with those files instead of next/image.
+    files: ['src/components/public/**'],
+    rules: {
+      '@next/next/no-img-element': 'off',
+    },
+  },
+  {
     ignores: [
       '.next/',
       'src/payload-types.ts',

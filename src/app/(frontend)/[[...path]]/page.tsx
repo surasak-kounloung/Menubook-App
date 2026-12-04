@@ -1,20 +1,50 @@
-import config from '@payload-config'
+import type { Metadata, Viewport } from 'next'
 import { notFound } from 'next/navigation'
-import { getPayload } from 'payload'
+import React from 'react'
 
-import { resolvePage } from '@/lib/resolvePage'
+import { FormView } from '@/components/public/FormView'
+import { PositionView } from '@/components/public/PositionView'
+import { SiteHeader } from '@/components/public/SiteHeader'
+import { getPageView } from '@/public/getPageView'
+import { metadataFor, styleKindOf, viewportFor } from '@/public/head'
+import type { PageView } from '@/public/types'
 
-// Plan 3 replaces this with cached rendering.
+// Rendered on every request until the public pages get ISR caching (Task 7).
 export const dynamic = 'force-dynamic'
 
-export default async function PublicPage({ params }: { params: Promise<{ path?: string[] }> }) {
-  const { path = [] } = await params
-  const payload = await getPayload({ config })
-  const page = await resolvePage(
-    payload,
-    path.map((segment) => decodeURIComponent(segment)),
-  )
-  if (!page) notFound()
+type Props = { params: Promise<{ path?: string[] }> }
 
-  return <main data-page-type={page.type} data-book={page.book.slug} data-locale={page.locale} />
+const viewOf = async (params: Props['params']): Promise<PageView | null> => getPageView((await params).path ?? [])
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const view = await viewOf(params)
+  return view ? metadataFor(view) : {}
+}
+
+export async function generateViewport({ params }: Props): Promise<Viewport> {
+  return viewportFor(styleKindOf(await viewOf(params)))
+}
+
+function PageMain({ view }: { view: PageView }): React.JSX.Element {
+  switch (view.type) {
+    case 'position':
+      return <PositionView view={view} />
+    case 'form':
+      return <FormView view={view} />
+    default:
+      // Home, slides and reviews pages get their content in later tasks.
+      return <main className="main"></main>
+  }
+}
+
+export default async function PublicPage({ params }: Props): Promise<React.JSX.Element> {
+  const view = await viewOf(params)
+  if (!view) notFound()
+
+  return (
+    <>
+      <SiteHeader header={view.header} />
+      <PageMain view={view} />
+    </>
+  )
 }

@@ -5,11 +5,13 @@ import { NextResponse, type NextRequest } from 'next/server'
  * Next.js is configured with skipTrailingSlashRedirect, so this proxy:
  * - redirects a missing trailing slash (308, query kept),
  * - rewrites the slash form to the route without the slash,
- * - never lets a doubled slash through to a page.
+ * - never lets a doubled slash through to a page,
+ * - answers 404 to a path that is not valid percent-encoding (Next itself would answer 400, or 500 in production).
  */
 export function proxy(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl
   if (pathname === '/') return NextResponse.next()
+  if (!isDecodable(pathname)) return new NextResponse('Not Found', { status: 404 })
 
   const lastSegment = pathname.split('/').filter(Boolean).pop() ?? ''
   if (lastSegment.includes('.')) return NextResponse.next()
@@ -23,6 +25,15 @@ export function proxy(request: NextRequest): NextResponse {
   const url = request.nextUrl.clone()
   url.pathname = pathname.slice(0, -1)
   return NextResponse.rewrite(url)
+}
+
+function isDecodable(pathname: string): boolean {
+  try {
+    for (const segment of pathname.split('/')) decodeURIComponent(segment)
+    return true
+  } catch {
+    return false
+  }
 }
 
 // Everything except /admin, /api, /_next, /media and /assets (whole first segments only).

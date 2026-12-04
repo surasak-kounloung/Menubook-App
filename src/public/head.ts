@@ -1,4 +1,6 @@
-import type { Viewport } from 'next'
+import type { Metadata, Viewport } from 'next'
+
+import type { PageView } from './types'
 
 /** Page types of the public site; each one links its own legacy stylesheets. */
 export type StyleKind =
@@ -33,4 +35,38 @@ export function viewportFor(kind: StyleKind): Viewport {
   // The legacy site disabled zoom (user-scalable=no) on slide pages only.
   if (kind === 'slides') return { width: 'device-width', initialScale: 1, userScalable: false }
   return { width: 'device-width', initialScale: 1 }
+}
+
+/** The stylesheet set of a page; no page (404) has its own. */
+export function styleKindOf(view: PageView | null): StyleKind {
+  if (!view) return 'not-found'
+  return view.type === 'home' ? `home-${view.layout}` : view.type
+}
+
+/** The head tags of the legacy pages: title, description, canonical, Open Graph, Twitter card and icons. Empty values are left out. */
+export function metadataFor(view: PageView): Metadata {
+  const { title, description, canonical, ogImage, favicon } = view.meta
+  const texts = { ...(title ? { title } : {}), ...(description ? { description } : {}) }
+  const ogImages = ogImage
+    ? [{ url: ogImage.absoluteUrl, ...(ogImage.width ? { width: ogImage.width } : {}), ...(ogImage.height ? { height: ogImage.height } : {}) }]
+    : null
+
+  return {
+    ...texts,
+    ...(canonical ? { alternates: { canonical } } : {}),
+    openGraph: { type: 'website', ...texts, ...(canonical ? { url: canonical } : {}), ...(ogImages ? { images: ogImages } : {}) },
+    twitter: { card: 'summary_large_image', ...texts },
+    ...(favicon
+      ? {
+          icons: {
+            icon: [
+              { url: favicon.url, sizes: '32x32' },
+              { url: favicon.url, sizes: '192x192' },
+            ],
+            apple: favicon.url,
+          },
+          other: { 'msapplication-TileImage': favicon.url },
+        }
+      : {}),
+  }
 }
