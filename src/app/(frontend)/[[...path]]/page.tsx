@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import React from 'react'
 
 import { FormView } from '@/components/public/FormView'
+import { HomeView } from '@/components/public/HomeView'
 import { PositionView } from '@/components/public/PositionView'
 import { SiteHeader } from '@/components/public/SiteHeader'
 import { getPageView } from '@/public/getPageView'
@@ -27,6 +28,8 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
 
 function PageMain({ view }: { view: PageView }): React.JSX.Element {
   switch (view.type) {
+    case 'home':
+      return <HomeView view={view} />
     case 'position':
       return <PositionView view={view} />
     case 'form':
