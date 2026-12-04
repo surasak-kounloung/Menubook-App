@@ -1,0 +1,4 @@
+/* Rules the rebuilt pages need on top of the legacy CSS. Loaded last. */
+
+/* Isotope (layoutMode fitRows) placed review cards from the left edge, each at its own height. */
+.review-beforeafter-list { justify-content: flex-start; align-items: flex-start; }

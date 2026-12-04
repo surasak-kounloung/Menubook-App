@@ -1,0 +1,113 @@
+@font-face {
+  font-family: "kanitblack";
+  src: url("../fonts/kanit/kanit-black-webfont.eot");
+  src: url("../fonts/kanit/kanit-black-webfont.eot?#iefix") format("embedded-opentype"), url("../fonts/kanit/kanit-black-webfont.woff2") format("woff2"), url("../fonts/kanit/kanit-black-webfont.woff") format("woff"), url("../fonts/kanit/kanit-black-webfont.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: "kanitbold";
+  src: url("../fonts/kanit/kanit-bold-webfont.eot");
+  src: url("../fonts/kanit/kanit-bold-webfont.eot?#iefix") format("embedded-opentype"), url("../fonts/kanit/kanit-bold-webfont.woff2") format("woff2"), url("../fonts/kanit/kanit-bold-webfont.woff") format("woff"), url("../fonts/kanit/kanit-bold-webfont.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: "kanitextrabold";
+  src: url("../fonts/kanit/kanit-extrabold-webfont.eot");
+  src: url("../fonts/kanit/kanit-extrabold-webfont.eot?#iefix") format("embedded-opentype"), url("../fonts/kanit/kanit-extrabold-webfont.woff2") format("woff2"), url("../fonts/kanit/kanit-extrabold-webfont.woff") format("woff"), url("../fonts/kanit/kanit-extrabold-webfont.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: "kanitextralight";
+  src: url("../fonts/kanit/kanit-extralight-webfont.eot");
+  src: url("../fonts/kanit/kanit-extralight-webfont.eot?#iefix") format("embedded-opentype"), url("../fonts/kanit/kanit-extralight-webfont.woff2") format("woff2"), url("../fonts/kanit/kanit-extralight-webfont.woff") format("woff"), url("../fonts/kanit/kanit-extralight-webfont.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: "kanititalic";
+  src: url("../fonts/kanit/kanit-italic-webfont.eot");
+  src: url("../fonts/kanit/kanit-italic-webfont.eot?#iefix") format("embedded-opentype"), url("../fonts/kanit/kanit-italic-webfont.woff2") format("woff2"), url("../fonts/kanit/kanit-italic-webfont.woff") format("woff"), url("../fonts/kanit/kanit-italic-webfont.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: "kanitlight";
+  src: url("../fonts/kanit/kanit-light-webfont.eot");
+  src: url("../fonts/kanit/kanit-light-webfont.eot?#iefix") format("embedded-opentype"), url("../fonts/kanit/kanit-light-webfont.woff2") format("woff2"), url("../fonts/kanit/kanit-light-webfont.woff") format("woff"), url("../fonts/kanit/kanit-light-webfont.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: "kanitmedium";
+  src: url("../fonts/kanit/kanit-medium-webfont.eot");
+  src: url("../fonts/kanit/kanit-medium-webfont.eot?#iefix") format("embedded-opentype"), url("../fonts/kanit/kanit-medium-webfont.woff2") format("woff2"), url("../fonts/kanit/kanit-medium-webfont.woff") format("woff"), url("../fonts/kanit/kanit-medium-webfont.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: "kanit";
+  src: url("../fonts/kanit/kanit-regular-webfont.eot");
+  src: url("../fonts/kanit/kanit-regular-webfont.eot?#iefix") format("embedded-opentype"), url("../fonts/kanit/kanit-regular-webfont.woff2") format("woff2"), url("../fonts/kanit/kanit-regular-webfont.woff") format("woff"), url("../fonts/kanit/kanit-regular-webfont.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "kanitsemibold";
+  src: url("../fonts/kanit/kanit-semibold-webfont.eot");
+  src: url("../fonts/kanit/kanit-semibold-webfont.eot?#iefix") format("embedded-opentype"), url("../fonts/kanit/kanit-semibold-webfont.woff2") format("woff2"), url("../fonts/kanit/kanit-semibold-webfont.woff") format("woff"), url("../fonts/kanit/kanit-semibold-webfont.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: "kanitthin";
+  src: url("../fonts/kanit/kanit-thin-webfont.eot");
+  src: url("../fonts/kanit/kanit-thin-webfont.eot?#iefix") format("embedded-opentype"), url("../fonts/kanit/kanit-thin-webfont.woff2") format("woff2"), url("../fonts/kanit/kanit-thin-webfont.woff") format("woff"), url("../fonts/kanit/kanit-thin-webfont.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: "gothamlight";
+  src: url("../fonts/gotham/Gotham-Light.eot");
+  src: url("../fonts/gotham/Gotham-Light.eot?#iefix") format("embedded-opentype"), url("../fonts/gotham/Gotham-Light.woff2") format("woff2"), url("../fonts/gotham/Gotham-Light.woff") format("woff"), url("../fonts/gotham/Gotham-Light.ttf") format("truetype");
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "gothamextralight";
+  src: url("../fonts/gotham/Gotham-ExtraLight.eot");
+  src: url("../fonts/gotham/Gotham-ExtraLight.eot?#iefix") format("embedded-opentype"), url("../fonts/gotham/Gotham-ExtraLight.woff2") format("woff2"), url("../fonts/gotham/Gotham-ExtraLight.woff") format("woff"), url("../fonts/gotham/Gotham-ExtraLight.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "gothambook";
+  src: url("../fonts/gotham/Gotham-Book.eot");
+  src: url("../fonts/gotham/Gotham-Book.eot?#iefix") format("embedded-opentype"), url("../fonts/gotham/Gotham-Book.woff2") format("woff2"), url("../fonts/gotham/Gotham-Book.woff") format("woff"), url("../fonts/gotham/Gotham-Book.ttf") format("truetype");
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "gothammedium";
+  src: url("../fonts/gotham/Gotham-Medium.eot");
+  src: url("../fonts/gotham/Gotham-Medium.eot?#iefix") format("embedded-opentype"), url("../fonts/gotham/Gotham-Medium.woff2") format("woff2"), url("../fonts/gotham/Gotham-Medium.woff") format("woff"), url("../fonts/gotham/Gotham-Medium.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "gothambold";
+  src: url("../fonts/gotham/Gotham-Bold.eot");
+  src: url("../fonts/gotham/Gotham-Bold.eot?#iefix") format("embedded-opentype"), url("../fonts/gotham/Gotham-Bold.woff2") format("woff2"), url("../fonts/gotham/Gotham-Bold.woff") format("woff"), url("../fonts/gotham/Gotham-Bold.ttf") format("truetype");
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+
+/*# sourceMappingURL=fonts.css.map */
