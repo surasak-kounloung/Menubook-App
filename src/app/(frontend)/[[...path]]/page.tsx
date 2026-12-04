@@ -6,9 +6,10 @@ import { FormView } from '@/components/public/FormView'
 import { HomeView } from '@/components/public/HomeView'
 import { PositionView } from '@/components/public/PositionView'
 import { SiteHeader } from '@/components/public/SiteHeader'
+import { SlidesView } from '@/components/public/SlidesView'
 import { getPageView } from '@/public/getPageView'
 import { metadataFor, styleKindOf, viewportFor } from '@/public/head'
-import type { PageView } from '@/public/types'
+import type { PageView, SlidesPageView } from '@/public/types'
 
 // Rendered on every request until the public pages get ISR caching (Task 7).
 export const dynamic = 'force-dynamic'
@@ -26,7 +27,7 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
   return viewportFor(styleKindOf(await viewOf(params)))
 }
 
-function PageMain({ view }: { view: PageView }): React.JSX.Element {
+function PageMain({ view }: { view: Exclude<PageView, SlidesPageView> }): React.JSX.Element {
   switch (view.type) {
     case 'home':
       return <HomeView view={view} />
@@ -35,7 +36,7 @@ function PageMain({ view }: { view: PageView }): React.JSX.Element {
     case 'form':
       return <FormView view={view} />
     default:
-      // Home, slides and reviews pages get their content in later tasks.
+      // Reviews pages get their content in a later task.
       return <main className="main"></main>
   }
 }
@@ -43,6 +44,8 @@ function PageMain({ view }: { view: PageView }): React.JSX.Element {
 export default async function PublicPage({ params }: Props): Promise<React.JSX.Element> {
   const view = await viewOf(params)
   if (!view) notFound()
+  // A slide page renders its own header: a tap on the slides shows and hides it.
+  if (view.type === 'slides') return <SlidesView view={view} />
 
   return (
     <>
