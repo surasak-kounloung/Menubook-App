@@ -4,6 +4,7 @@ import { staffOnly } from '@/access/roles'
 import { categoryInUseGuard } from '@/hooks/deleteGuards'
 import { revalidatePublicAfterChange, revalidatePublicAfterDelete } from '@/hooks/revalidatePublic'
 import { toId } from '@/lib/ids'
+import { previewPath } from '@/lib/previewPath'
 import { SLUG_PATTERN } from '@/lib/urls'
 
 /**
@@ -40,7 +41,11 @@ const uniqueCodeInBook: CollectionBeforeValidateHook = async ({ data, originalDo
 export const ReviewCategories: CollectionConfig = {
   slug: 'review-categories',
   labels: { singular: 'หมวดรีวิว', plural: 'หมวดรีวิว' },
-  admin: { useAsTitle: 'label', group: 'เนื้อหา' },
+  admin: {
+    useAsTitle: 'label',
+    group: 'เนื้อหา',
+    preview: (doc, { locale, req }) => previewPath(req.payload, 'review-categories', doc, locale),
+  },
   // A copy would keep the code, which must be unique in its book.
   disableDuplicate: true,
   access: staffOnly,

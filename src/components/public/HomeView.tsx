@@ -64,7 +64,7 @@ export function HomeView({ view }: { view: HomePageView }): React.JSX.Element {
   }
 
   return (
-    <main className="main bg-home" style={background ? { backgroundImage: `url(${background.url})` } : undefined}>
+    <main className="main bg-home" style={background ? { backgroundImage: `url("${background.url}")` } : undefined}>
       <section className="section-banner-slide">
         <BannerCarousel banners={banners} />
       </section>

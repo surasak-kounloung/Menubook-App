@@ -175,7 +175,7 @@ export function ReviewsView({ view }: { view: ReviewsPageView }): React.JSX.Elem
         <div className={`review-beforeafter-filter-content${panelOpen ? ' active' : ''}`}>
           <div className="review-beforeafter-filter-wrapper">
             {groups.map((group, index) => (
-              <React.Fragment key={group.label}>
+              <React.Fragment key={`${group.label}-${index}`}>
                 <label className={`review-beforeafter-filter-label${folded[index] ? ' hide-option' : ''}`} onClick={() => toggleGroup(index)}>
                   {group.label}
                 </label>
@@ -235,8 +235,8 @@ export function ReviewsView({ view }: { view: ReviewsPageView }): React.JSX.Elem
             <button className="review-beforeafter-search-btn search-submit" onClick={runSearch}></button>
           </div>
           <div className="review-beforeafter-tags-filter-wrapper">
-            {chips.map((chip) => (
-              <div className={`review-beforeafter-tags-filter${chip.searchText ? ' search-text' : ''}`} key={chip.text}>
+            {chips.map((chip, chipIndex) => (
+              <div className={`review-beforeafter-tags-filter${chip.searchText ? ' search-text' : ''}`} key={`${chip.text}-${chipIndex}`}>
                 {chip.text}
               </div>
             ))}
@@ -260,8 +260,8 @@ export function ReviewsView({ view }: { view: ReviewsPageView }): React.JSX.Elem
                 </div>
                 <div className="review-beforeafter-item-detail">
                   <div className="review-beforeafter-item-tag">
-                    {review.tags.map((tag) => (
-                      <div className="review-beforeafter-item-tag-item" key={tag}>
+                    {review.tags.map((tag, tagIndex) => (
+                      <div className="review-beforeafter-item-tag-item" key={`${tag}-${tagIndex}`}>
                         {tag}
                       </div>
                     ))}

@@ -2,8 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { pickImage } from '@/lib/mediaUrl'
 
-import { seedPublicFixtures, waitForHydration } from '../helpers/e2e'
+import { revalidatePublicCache, seedPublicFixtures, waitForHydration } from '../helpers/e2e'
 import type { SeededSite } from '../helpers/publicSite'
+import { getTestPayload } from '../helpers/testPayload'
 
 let site: SeededSite
 test.beforeAll(async ({}, testInfo) => {
@@ -64,6 +65,33 @@ test('promotion: a thumbnail selects its slide and the tap hides the strip, like
   await expect(thumbs(page).nth(2)).toHaveClass(/is-nav-selected/)
   await expect(items(page).nth(2).locator('img')).toHaveAttribute('src', slide(5))
   await expect(page.locator('.promotion-nav')).not.toHaveClass(/is-active/)
+})
+
+test('promotion: the strip centres the selected thumbnail, as the legacy page does', async ({ page }) => {
+  // Twelve thumbnails at 25% of the strip each, so the strip scrolls and a slide in the middle can be centred.
+  const payload = await getTestPayload()
+  const main = await payload.find({ collection: 'books', where: { isRoot: { equals: true } }, limit: 1, depth: 0, overrideAccess: true })
+  const image = site.media['slide-1.webp'].id
+  await payload.create({
+    collection: 'slide-pages',
+    locale: 'th',
+    data: { book: main.docs[0].id, slug: 'many-slides', locales: ['th'], slides: Array.from({ length: 12 }, () => ({ image, visible: true })) as never },
+    overrideAccess: true,
+  })
+  await revalidatePublicCache()
+
+  await page.goto('/many-slides/')
+  await waitForSlides(page)
+  await tapSlide(page)
+  await thumbs(page).nth(3).click()
+  await expect(items(page).nth(3)).toHaveClass(/is-selected/)
+  const strip = page.locator('.promotion-nav .flickity-viewport')
+  const offCentre = async (): Promise<number> => {
+    const [stripBox, thumbBox] = await Promise.all([strip.boundingBox(), thumbs(page).nth(3).boundingBox()])
+    if (!stripBox || !thumbBox) throw new Error('no strip or thumbnail box')
+    return Math.abs(thumbBox.x + thumbBox.width / 2 - (stripBox.x + stripBox.width / 2))
+  }
+  await expect.poll(offCentre, { timeout: 5_000 }).toBeLessThan(4)
 })
 
 test('promotion: dragging right from the first slide wraps to the last, without toggling the header', async ({ page }) => {

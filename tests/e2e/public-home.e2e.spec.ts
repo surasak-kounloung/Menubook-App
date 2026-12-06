@@ -36,9 +36,37 @@ test('main home: a dot selects its banner', async ({ page }) => {
 
 test('main home: banners advance every 6 seconds', async ({ page }) => {
   await page.goto('/')
+  await waitForHydration(page, '.section-banner-slide .flickity-page-dots li.dot')
   await page.waitForTimeout(4_000)
   await expect(dots(page).nth(0)).toHaveClass(/is-selected/)
   await expect(dots(page).nth(1)).toHaveClass(/is-selected/, { timeout: 4_000 })
+})
+
+test('main home: the mouse over the banner pauses autoplay, leaving resumes it, a dot click stops it for good', async ({ page }) => {
+  // A paused page clock, moved only by runFor, so the 6 second delay costs no real time.
+  await page.clock.install()
+  await page.clock.pauseAt(new Date(Date.now() + 1000))
+  await page.goto('/')
+  await waitForHydration(page, '.section-banner-slide .flickity-page-dots li.dot')
+  const box = await page.locator('.banner-slide-list').boundingBox()
+  if (!box) throw new Error('no banner box')
+  const inside = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  const outside = { x: 2, y: box.y + box.height + 40 }
+
+  await page.mouse.move(inside.x, inside.y)
+  await page.clock.runFor(13_000)
+  await expect(dots(page).nth(0)).toHaveClass(/is-selected/)
+
+  await page.mouse.move(outside.x, outside.y)
+  await page.clock.runFor(6_500)
+  await expect(dots(page).nth(1)).toHaveClass(/is-selected/)
+
+  await dots(page).nth(0).click()
+  await expect(dots(page).nth(0)).toHaveClass(/is-selected/)
+  await page.mouse.move(inside.x, inside.y)
+  await page.mouse.move(outside.x, outside.y)
+  await page.clock.runFor(13_000)
+  await expect(dots(page).nth(0)).toHaveClass(/is-selected/)
 })
 
 test('main home: dragging past the last banner wraps to the first', async ({ page }) => {

@@ -52,9 +52,17 @@ describe('preview links', () => {
     expect(await previewPath(payload, 'site-settings', {}, 'cn')).toBe('/cn/')
   })
 
+  it('send a review category to the review page of its book, and nowhere when the book has none', async () => {
+    const category = await payload.find({ collection: 'review-categories', where: { code: { equals: 'filler-undereye' } }, limit: 1, depth: 0, overrideAccess: true })
+    expect(await previewPath(payload, 'review-categories', category.docs[0], 'en')).toBe('/en/reviews/')
+    expect(await previewPath(payload, 'review-categories', category.docs[0], 'th')).toBe('/reviews/')
+    const bare = await payload.create({ collection: 'books', data: { name: 'bare', slug: 'bare', homeLayout: 'coolyag' }, overrideAccess: true })
+    expect(await previewPath(payload, 'review-categories', { book: bare.id }, 'th')).toBeNull()
+  })
+
   it('are offered on the page, book and review collections and the site settings, labelled ดูหน้าเว็บ', async () => {
     const resolved = await config
-    for (const slug of ['books', 'slide-pages', 'review-pages', 'reviews', 'position-pages', 'form-pages']) {
+    for (const slug of ['books', 'slide-pages', 'review-pages', 'reviews', 'review-categories', 'position-pages', 'form-pages']) {
       expect(typeof resolved.collections.find((c) => c.slug === slug)?.admin?.preview, slug).toBe('function')
     }
     expect(typeof resolved.globals.find((g) => g.slug === 'site-settings')?.admin?.preview).toBe('function')

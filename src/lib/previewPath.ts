@@ -33,7 +33,7 @@ async function firstReviewPage(payload: Payload, index: SiteIndex, bookId: strin
 /**
  * The public path the back office's "ดูหน้าเว็บ" link opens for a saved document, in the language being edited
  * (an unknown language counts as Thai): a book opens its home page; a page opens itself, in its first open language
- * when it is not open in this one; a review opens the review page of its book; the site settings open `/`.
+ * when it is not open in this one; a review or a review category opens the review page of its book; the site settings open `/`.
  * Null when there is no such page. `doc` is the document as the back office holds it: only its `id` and `book` are read,
  * everything else comes from the database, so the link always follows the saved URL.
  */
@@ -50,7 +50,7 @@ export async function previewPath(payload: Payload, collection: CollectionSlug |
     const bookId = toId(id)
     return bookId === undefined ? null : bookHomePath(index, String(bookId), lang)
   }
-  if (collection === 'reviews') {
+  if (collection === 'reviews' || collection === 'review-categories') {
     const bookId = toId(book)
     const page = bookId === undefined ? null : await firstReviewPage(payload, index, String(bookId))
     return page ? pageInOpenLanguage(index, page, lang) : null

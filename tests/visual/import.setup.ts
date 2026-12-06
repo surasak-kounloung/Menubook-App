@@ -20,7 +20,7 @@ setup('import the legacy site into the test database', async () => {
   expect(report.ok, JSON.stringify(report.issues)).toBe(true)
   expect(report.database).toBe('menubook_test')
 
-  // The wipe removed the admin that the cache endpoint needs; `revalidatePublicCache` creates it again if it is missing.
+  // The wipe keeps users, but the database may hold no admin for the cache endpoint; `revalidatePublicCache` creates one if it is missing.
   await revalidatePublicCache()
   resetSummary()
   console.log(

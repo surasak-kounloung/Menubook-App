@@ -20,7 +20,7 @@ export function SlidesView({ view }: { view: SlidesPageView }): React.JSX.Elemen
   const { slides } = view
   const count = slides.length
   const [mainRef, mainApi] = useEmblaCarousel({ loop: true, align: 'start' })
-  const [navRef, navApi] = useEmblaCarousel({ align: 'start', containScroll: 'trimSnaps', dragFree: true })
+  const [navRef, navApi] = useEmblaCarousel({ align: 'center', containScroll: 'trimSnaps', dragFree: true })
   const [selected, setSelected] = useState(0)
   const [loaded, setLoaded] = useState(() => initialSlides(count))
   const [active, setActive] = useState(false)
@@ -44,8 +44,12 @@ export function SlidesView({ view }: { view: SlidesPageView }): React.JSX.Elemen
       const index = mainApi.selectedScrollSnap()
       setSelected(index)
       loadNear(index)
-      // trimSnaps leaves fewer snaps than thumbnails; Embla clamps the index to the last snap, which shows the thumbnail.
-      navApi?.scrollTo(index)
+      // trimSnaps leaves fewer snaps than thumbnails (the ones that cannot be centred share the first or last snap),
+      // so the thumbnail's index is not its snap's index: go to the snap that holds it.
+      if (navApi) {
+        const snap = navApi.internalEngine().slideRegistry.findIndex((group) => group.includes(index))
+        navApi.scrollTo(snap < 0 ? index : snap)
+      }
     }
     const onDown = (): void => {
       setMainPointerDown(true)
