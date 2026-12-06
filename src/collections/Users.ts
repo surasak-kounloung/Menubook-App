@@ -9,6 +9,7 @@ import {
 } from 'payload'
 
 import { isAdmin, isAdminField } from '../access/roles'
+import { allowedOrigins, secureCookies } from '../lib/origins'
 import { deleteGuardsSkipped } from '../hooks/deleteGuards'
 
 /** Admins see/update every user; everyone else only themselves. */
@@ -62,6 +63,7 @@ export const Users: CollectionConfig = {
   auth: {
     maxLoginAttempts: 5,
     lockTime: 10 * 60 * 1000,
+    cookies: { secure: secureCookies(allowedOrigins(process.env.ALLOWED_ORIGINS)) },
   },
   access: {
     create: isAdmin,

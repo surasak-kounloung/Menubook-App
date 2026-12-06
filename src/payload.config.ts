@@ -7,6 +7,7 @@ import { th } from '@payloadcms/translations/languages/th'
 import sharp from 'sharp'
 
 import { isDevDatabase } from './lib/database'
+import { allowedOrigins } from './lib/origins'
 import { Books } from './collections/Books'
 import { SlidePages } from './collections/SlidePages'
 import { ReviewPages } from './collections/ReviewPages'
@@ -51,6 +52,9 @@ export default buildConfig({
   },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
+  // With a non-empty list, Payload accepts the login cookie only from these origins. `serverURL` stays unset on purpose:
+  // before the cut-over the app answers on more than one domain.
+  csrf: allowedOrigins(process.env.ALLOWED_ORIGINS),
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
