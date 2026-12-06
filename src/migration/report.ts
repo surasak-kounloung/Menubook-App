@@ -127,6 +127,10 @@ function verdict(report: ImportReport): string {
   if (!report.ok) return 'หยุดโดยไม่อ่านและไม่เขียนฐานข้อมูล เพราะพบปัญหาร้ายแรงในข้อมูลเว็บเดิม (ดูหัวข้อปัญหาที่พบ)'
   const missing = report.missingLegacyFiles.length + report.missingWpFiles.length
   if (report.dryRun) {
+    const unsupported = report.issues.filter((issue) => issue.code === 'image-unsupported').length
+    if (unsupported > 0) {
+      return `ตรวจแล้ว ยังไม่พร้อมนำเข้าจริง: รูป ${unsupported} รายการใช้ไม่ได้ และขาดไฟล์รูป ${missing} ไฟล์ (รายการที่ใช้รูปเหล่านี้จะถูกข้าม ดูหัวข้อปัญหาที่พบ)`
+    }
     return missing === 0 ? 'ตรวจแล้ว ไฟล์รูปครบ พร้อมนำเข้าจริง' : `ตรวจแล้ว ยังขาดไฟล์รูป ${missing} ไฟล์ (ต้องคัดลอกให้ครบก่อนนำเข้าจริงในวันย้ายระบบ)`
   }
   const skipped = report.skipped.length

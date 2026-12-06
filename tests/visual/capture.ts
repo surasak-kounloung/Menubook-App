@@ -83,7 +83,16 @@ export async function advance(page: Page, ms: number): Promise<void> {
   await page.clock.runFor(ms)
 }
 
-/** Turns off every CSS transition and animation of the page, so a panel that slides in is in place at once. */
+/**
+ * Waits 1500 ms of real time, after `advance`, so that CSS transitions end. CSS transitions and `transitionend` run on
+ * real time, which the paused page clock cannot move: the legacy Isotope hides a card with a 0.4 s transition and sets
+ * `display: none` only when `transitionend` fires.
+ */
+export async function finishTransitions(page: Page): Promise<void> {
+  await page.waitForTimeout(1500)
+}
+
+/** Turns off every CSS transition and animation of the page, so that nothing moves while it is shot. */
 export async function disableAnimations(page: Page): Promise<void> {
   await page.addStyleTag({
     content: '*, *::before, *::after { transition: none !important; animation: none !important; caret-color: transparent !important; }',

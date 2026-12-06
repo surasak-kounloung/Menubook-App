@@ -72,26 +72,34 @@ test('promotion: the strip centres the selected thumbnail, as the legacy page do
   const payload = await getTestPayload()
   const main = await payload.find({ collection: 'books', where: { isRoot: { equals: true } }, limit: 1, depth: 0, overrideAccess: true })
   const image = site.media['slide-1.webp'].id
+  // Set-up and clean-up: a page left by an earlier run or repeat would hold the slug, and the other tests do not expect it.
+  const removePage = () => payload.delete({ collection: 'slide-pages', where: { slug: { equals: 'many-slides' } }, overrideAccess: true })
+  await removePage()
   await payload.create({
     collection: 'slide-pages',
     locale: 'th',
     data: { book: main.docs[0].id, slug: 'many-slides', locales: ['th'], slides: Array.from({ length: 12 }, () => ({ image, visible: true })) as never },
     overrideAccess: true,
   })
-  await revalidatePublicCache()
+  try {
+    await revalidatePublicCache()
 
-  await page.goto('/many-slides/')
-  await waitForSlides(page)
-  await tapSlide(page)
-  await thumbs(page).nth(3).click()
-  await expect(items(page).nth(3)).toHaveClass(/is-selected/)
-  const strip = page.locator('.promotion-nav .flickity-viewport')
-  const offCentre = async (): Promise<number> => {
-    const [stripBox, thumbBox] = await Promise.all([strip.boundingBox(), thumbs(page).nth(3).boundingBox()])
-    if (!stripBox || !thumbBox) throw new Error('no strip or thumbnail box')
-    return Math.abs(thumbBox.x + thumbBox.width / 2 - (stripBox.x + stripBox.width / 2))
+    await page.goto('/many-slides/')
+    await waitForSlides(page)
+    await tapSlide(page)
+    await thumbs(page).nth(3).click()
+    await expect(items(page).nth(3)).toHaveClass(/is-selected/)
+    const strip = page.locator('.promotion-nav .flickity-viewport')
+    const offCentre = async (): Promise<number> => {
+      const [stripBox, thumbBox] = await Promise.all([strip.boundingBox(), thumbs(page).nth(3).boundingBox()])
+      if (!stripBox || !thumbBox) throw new Error('no strip or thumbnail box')
+      return Math.abs(thumbBox.x + thumbBox.width / 2 - (stripBox.x + stripBox.width / 2))
+    }
+    await expect.poll(offCentre, { timeout: 5_000 }).toBeLessThan(4)
+  } finally {
+    await removePage()
+    await revalidatePublicCache()
   }
-  await expect.poll(offCentre, { timeout: 5_000 }).toBeLessThan(4)
 })
 
 test('promotion: dragging right from the first slide wraps to the last, without toggling the header', async ({ page }) => {

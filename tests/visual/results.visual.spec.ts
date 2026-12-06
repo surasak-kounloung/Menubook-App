@@ -4,7 +4,7 @@ import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { parse } from 'node-html-parser'
 
-import { APP_ORIGIN, LEGACY_ORIGIN, advance, newAppContext, disableAnimations, openForCapture } from './capture'
+import { APP_ORIGIN, LEGACY_ORIGIN, advance, finishTransitions, newAppContext, openForCapture } from './capture'
 
 const LEGACY_ROOT = path.resolve('..')
 const hasWordPressImages = Boolean(process.env.WP_UPLOADS_DIR)
@@ -28,9 +28,10 @@ function scenariosOf(urlPath: string): Scenario[] {
       title: `filter ${value || `option ${index + 1}`}`,
       skipReason: SKIPPED_FILTERS.some((name) => value.includes(name)) ? `spec 5.4: the filter ${value} is a known difference from the legacy site` : undefined,
       act: async (page) => {
-        // The panel slides in over 0.8 seconds; without the transition it is in place when it opens.
-        await disableAnimations(page)
+        // The panel slides in over 0.8 seconds of real time, so wait for it. Transitions stay on: the legacy Isotope
+        // hides a card only when its `transitionend` fires.
         await page.locator('.review-beforeafter-bth-filter').click()
+        await page.waitForTimeout(1000)
         await page.locator('.review-beforeafter-filter-item').nth(index).locator('input').check({ force: true })
         await page.locator('#btn-filter').click()
       },
@@ -88,6 +89,7 @@ for (const urlPath of PAGES) {
       for (const target of [page, appPage]) {
         await scenario.act(target)
         await advance(target, 2000)
+        await finishTransitions(target)
         shown.push(await shownCards(target))
       }
       await appContext.close()

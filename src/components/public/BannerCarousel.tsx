@@ -33,8 +33,9 @@ export function BannerCarousel({ banners }: { banners: PickedImage[] }): React.J
     onSelect()
     const root = embla.rootNode()
     const onEnter = (): void => embla.plugins().autoplay?.stop()
+    // With a single banner the autoplay plugin never starts, and its `play()` would throw.
     const onLeave = (): void => {
-      if (!interacted.current) embla.plugins().autoplay?.play()
+      if (embla.scrollSnapList().length > 1 && !interacted.current) embla.plugins().autoplay?.play()
     }
     root.addEventListener('mouseenter', onEnter)
     root.addEventListener('mouseleave', onLeave)

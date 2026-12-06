@@ -89,10 +89,17 @@ export async function writeReportFiles(report: ImportReport, reportDir: string):
   return written
 }
 
-/** 1 when the legacy data stopped the import; 2 under `strict` when a file is missing or something was skipped; else 0. */
+/**
+ * 1 when the legacy data stopped the import; 2 under `strict` when a file is missing, an image is one the media library
+ * cannot take, or something was skipped; else 0.
+ */
 export function exitCodeFor(report: ImportReport, strict: boolean): 0 | 1 | 2 {
   if (!report.ok) return 1
-  const incomplete = report.missingLegacyFiles.length > 0 || report.missingWpFiles.length > 0 || report.skipped.length > 0
+  const incomplete =
+    report.missingLegacyFiles.length > 0 ||
+    report.missingWpFiles.length > 0 ||
+    report.skipped.length > 0 ||
+    report.issues.some((issue) => issue.code === 'image-unsupported')
   return strict && incomplete ? 2 : 0
 }
 
@@ -148,7 +155,8 @@ function shellArg(value: string): string {
 
 /**
  * The Thai message for an error the import did not expect: the database (by name, never its URL), whether it may now
- * hold part of the import, and the command that runs it again from a clean state with the same folders.
+ * hold part of the import, and the command that runs it again from a clean state with the same folders, `--strict`
+ * and report folder (the report folder only when it is not the default).
  */
 export function failureMessage({
   database,
@@ -157,11 +165,15 @@ export function failureMessage({
 }: {
   database: string
   writeStarted: boolean
-  args: Pick<CliArgs, 'legacyRoot' | 'wpUploadsRoot' | 'dryRun'>
+  args: Pick<CliArgs, 'legacyRoot' | 'wpUploadsRoot' | 'dryRun' | 'strict' | 'reportDir'>
 }): string {
   const shown = database === '' ? '(อ่านชื่อจาก DATABASE_URL ไม่ได้)' : `"${database}"`
   const folders = ['--legacy', shellArg(args.legacyRoot), ...(args.wpUploadsRoot === null ? [] : ['--wp-uploads', shellArg(args.wpUploadsRoot)])]
-  const again = args.dryRun ? ['--dry-run'] : ['--fresh', '--confirm-wipe', database === '' ? '<ชื่อฐานข้อมูล>' : shellArg(database)]
+  const again = [
+    ...(args.dryRun ? ['--dry-run'] : ['--fresh', '--confirm-wipe', database === '' ? '<ชื่อฐานข้อมูล>' : shellArg(database)]),
+    ...(args.strict ? ['--strict'] : []),
+    ...(args.reportDir === path.resolve(DEFAULT_REPORT_DIR) ? [] : ['--report-dir', shellArg(args.reportDir)]),
+  ]
   return [
     `การนำเข้าหยุดกลางคันเพราะเกิดข้อผิดพลาดที่ไม่คาดไว้ (ฐานข้อมูล ${shown})`,
     writeStarted

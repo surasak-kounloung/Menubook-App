@@ -41,6 +41,11 @@ describe('compareShots', () => {
     expect(result.height).toBe(10)
     expect(result.ratio).toBeCloseTo(0.5, 6)
   })
+  it('counts a height difference of one pixel as the same size, and two pixels as a different size', () => {
+    expect(compareShots(png(20, 10), png(20, 9), DIFF).sameSize).toBe(true)
+    expect(compareShots(png(20, 10), png(20, 8), DIFF).sameSize).toBe(false)
+    expect(compareShots(png(20, 10), png(21, 10), DIFF).sameSize).toBe(false)
+  })
 })
 
 describe.runIf(hasLegacy)('legacy site', () => {

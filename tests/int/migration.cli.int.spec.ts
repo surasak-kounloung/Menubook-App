@@ -103,6 +103,13 @@ it.each<[string, Partial<ImportReport>, string]>([
   const lines = formatReport(sampleReport(over)).split('\n')
   expect(lines.filter((line) => line.startsWith('ผล:'))).toEqual([verdict])
 })
+it('a dry run with an image the library cannot take is not ready, and fails under --strict', () => {
+  const report = sampleReport({ issues: [{ level: 'warning', code: 'image-unsupported', where: 'https://example.com/x.jpg', detail: 'ไม่ใช่ไฟล์ของเว็บเดิม' }] })
+  expect(formatReport(report)).toContain('ยังไม่พร้อมนำเข้าจริง: รูป 1 รายการใช้ไม่ได้')
+  expect(formatReport(report)).not.toContain('ไฟล์รูปครบ พร้อมนำเข้าจริง')
+  expect(exitCodeFor(report, true)).toBe(2)
+  expect(exitCodeFor(report, false)).toBe(0)
+})
 it('runs end to end as a command in dry-run mode', async () => {
   const fx = await buildLegacyFixture(tmp)
   const result = spawnSync('npm', ['run', 'migrate:legacy', '--', '--legacy', fx.root, '--dry-run', '--report-dir', reportDir], { encoding: 'utf8', shell: true, env: process.env })
@@ -115,15 +122,28 @@ it('runs end to end as a command in dry-run mode', async () => {
 it('words the message of a failed import with the database, whether it was written, and the exact re-run command', () => {
   const legacyRoot = path.resolve('legacy')
   const wpUploadsRoot = path.resolve('wp uploads')
-  const written = failureMessage({ database: 'menubook_test', writeStarted: true, args: { legacyRoot, wpUploadsRoot, dryRun: false } })
+  const reportDir = path.resolve('.tmp/migration')
+  const written = failureMessage({ database: 'menubook_test', writeStarted: true, args: { legacyRoot, wpUploadsRoot, dryRun: false, strict: false, reportDir } })
   expect(written).toContain('menubook_test')
   expect(written).toContain('บางส่วน')
   expect(written).toContain(`npm run migrate:legacy -- --legacy ${legacyRoot} --wp-uploads "${wpUploadsRoot}" --fresh --confirm-wipe menubook_test`)
   expect(written).toMatch(/[ก-๙]/)
-  const notWritten = failureMessage({ database: 'menubook_test', writeStarted: false, args: { legacyRoot, wpUploadsRoot: null, dryRun: false } })
+  const notWritten = failureMessage({ database: 'menubook_test', writeStarted: false, args: { legacyRoot, wpUploadsRoot: null, dryRun: false, strict: false, reportDir } })
   expect(notWritten).not.toContain('บางส่วน')
   expect(notWritten).toContain('ยังไม่ได้เขียน')
   expect(notWritten).toContain(`npm run migrate:legacy -- --legacy ${legacyRoot} --fresh --confirm-wipe menubook_test`)
+})
+
+it('the re-run command keeps --strict and a report folder other than the default', () => {
+  const reportDir = path.resolve('my reports')
+  const text = failureMessage({ database: 'menubook_test', writeStarted: true, args: { legacyRoot: path.resolve('legacy'), wpUploadsRoot: null, dryRun: false, strict: true, reportDir } })
+  expect(text).toContain(`--fresh --confirm-wipe menubook_test --strict --report-dir "${reportDir}"`)
+})
+
+it('the re-run command leaves out --strict and the default report folder when they were not given', () => {
+  const text = failureMessage({ database: 'menubook_test', writeStarted: true, args: { legacyRoot: path.resolve('legacy'), wpUploadsRoot: null, dryRun: false, strict: false, reportDir: path.resolve('.tmp/migration') } })
+  expect(text).not.toContain('--strict')
+  expect(text).not.toContain('--report-dir')
 })
 
 describe('the command against the test database', () => {

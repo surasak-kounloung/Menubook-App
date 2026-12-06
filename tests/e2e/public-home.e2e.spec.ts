@@ -91,6 +91,21 @@ test('main home in English: its own banners and buttons', async ({ page }) => {
   await expect(page.locator('.section-menu .menu-item a.menu-img')).toHaveCount(1)
 })
 
+test('main home with a single banner: moving the mouse over the banner and away logs no error', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  await page.goto('/en/')
+  await waitForHydration(page, '.banner-slide-list')
+  await expect(page.locator('.banner-slide-list .flickity-slider')).toHaveAttribute('style', /translate3d/)
+  await page.locator('.banner-slide-list').hover()
+  await page.mouse.move(0, 0)
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+  expect(errors).toEqual([])
+})
+
 test('coolyag home: background image and three image buttons, the form in a new tab', async ({ page }) => {
   await page.goto('/coolyag/')
   await expect(page.locator('main.main')).not.toHaveClass(/bg-home/)

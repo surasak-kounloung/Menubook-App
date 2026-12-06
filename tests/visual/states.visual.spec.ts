@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { APP_ORIGIN, LEGACY_ORIGIN, WIDTHS, advance, newAppContext, disableAnimations, openForCapture, settle, shootAndCompare } from './capture'
+import { APP_ORIGIN, LEGACY_ORIGIN, WIDTHS, advance, finishTransitions, newAppContext, openForCapture, settle, shootAndCompare } from './capture'
 
 const hasWordPressImages = Boolean(process.env.WP_UPLOADS_DIR)
 
@@ -15,9 +15,10 @@ const showBar = async (page: Page): Promise<void> => {
 const openMenu = (page: Page) => page.locator('.header-navigation-toggle-icon').click()
 const openFilterPanel = (page: Page) => page.locator('.review-beforeafter-bth-filter').click()
 const filterByFirstOption = async (page: Page): Promise<void> => {
-  // The panel slides in over 0.8 seconds; without the transition it is in place when it opens.
-  await disableAnimations(page)
+  // The panel slides in over 0.8 seconds of real time, so wait for it. Transitions stay on: the legacy Isotope hides
+  // a card only when its `transitionend` fires.
   await openFilterPanel(page)
+  await page.waitForTimeout(1000)
   await page.locator('.review-beforeafter-filter-item input').first().check({ force: true })
   await page.locator('#btn-filter').click()
 }
@@ -78,6 +79,7 @@ for (const state of STATES) {
         await state.act(target, { firstTag })
         // The slides and the loader stop within two seconds.
         await advance(target, 2000)
+        await finishTransitions(target)
         await settle(target)
       }
 

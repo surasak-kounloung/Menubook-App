@@ -29,6 +29,8 @@ function padTo(source: PNG, width: number, height: number, fill: [number, number
  * Compares two screenshots pixel by pixel and writes the difference image to `diffFile`.
  * Images of different size are compared over the largest area; the part one of them lacks counts as different
  * (each image is padded with its own colour, so the part both lack counts as different too).
+ * `sameSize` allows a height difference of 1 px: the legacy Isotope places cards at fractional positions, so a row of
+ * cards can end 1 px apart from the app's.
  */
 export function compareShots(legacy: Buffer, app: Buffer, diffFile: string): Comparison {
   const a = PNG.sync.read(legacy)
@@ -41,7 +43,7 @@ export function compareShots(legacy: Buffer, app: Buffer, diffFile: string): Com
   const different = pixelmatch(left.data, right.data, diff.data, width, height, { threshold: PIXEL_THRESHOLD })
   mkdirSync(path.dirname(diffFile), { recursive: true })
   writeFileSync(diffFile, PNG.sync.write(diff))
-  return { ratio: different / (width * height), sameSize: a.width === b.width && a.height === b.height, width, height }
+  return { ratio: different / (width * height), sameSize: a.width === b.width && Math.abs(a.height - b.height) <= 1, width, height }
 }
 
 export type PairRecord = {
