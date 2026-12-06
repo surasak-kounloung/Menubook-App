@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { compareShots } from '../visual/compare'
 import { createLegacyServer } from '../visual/legacyServer'
-import { legacyUrlPaths } from '../visual/legacyUrls'
+import { legacyUrlPaths } from '@/cli/checkSite'
 
 const LEGACY = path.resolve('..')
 const hasLegacy = existsSync(path.join(LEGACY, 'index.html'))

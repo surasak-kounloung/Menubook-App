@@ -3,7 +3,7 @@ import path from 'node:path'
 import { expect, test } from '@playwright/test'
 
 import { APP_ORIGIN, LEGACY_ORIGIN, WIDTHS, advance, newAppContext, openForCapture, settle, shootAndCompare } from './capture'
-import { legacyUrlPaths } from './legacyUrls'
+import { legacyUrlPaths } from '@/cli/checkSite'
 
 const URL_PATHS = legacyUrlPaths(path.resolve('..'))
 const hasWordPressImages = Boolean(process.env.WP_UPLOADS_DIR)

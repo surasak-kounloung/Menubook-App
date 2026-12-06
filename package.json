@@ -9,6 +9,7 @@
     "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=8000\" next build",
     "dev": "cross-env NODE_OPTIONS=--no-deprecation next dev",
     "check:env": "tsx src/cli/check-env.ts",
+    "check:site": "tsx src/cli/check-site.ts",
     "create-admin": "cross-env NODE_OPTIONS=--no-deprecation payload run src/cli/create-admin.ts --",
     "generate:importmap": "cross-env NODE_OPTIONS=--no-deprecation payload generate:importmap",
     "generate:types": "cross-env NODE_OPTIONS=--no-deprecation payload generate:types",
