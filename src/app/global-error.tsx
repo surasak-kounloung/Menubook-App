@@ -24,6 +24,7 @@ export default function GlobalError(): JSX.Element {
         }}
       >
         <title>ขออภัย ระบบขัดข้อง</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <main>
           <p style={{ fontSize: '1.25rem', margin: '0 0 8px' }}>
             ขออภัย ระบบเมนูขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง
