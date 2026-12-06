@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import type { Page } from '@playwright/test'
+import { devices, type Browser, type BrowserContext, type Page } from '@playwright/test'
 
 import { allowedRatio } from './allowed'
 import { compareShots, diffFileFor, MAX_DIFF_RATIO, recordPair, type PairRecord } from './compare'
@@ -62,7 +62,25 @@ export async function openForCapture(page: Page, origin: string, urlPath: string
       await route.abort('blockedbyclient')
     },
   )
+  // `clock.install()` alone leaves the fake clock running in real time, so an autoplaying banner would move during
+  // capture, and how far depends on how long the page took to load. Pausing before the page opens stops every timer
+  // of the page from the start; `advance` then moves time forward on purpose.
+  await page.clock.pauseAt(new Date(Date.now() + 1000))
   await page.goto(origin + urlPath, { waitUntil: 'load' })
+}
+
+/**
+ * A context of its own for the app page. The fake clock belongs to the browser context, so two pages in one context
+ * would share it: waiting on one page would move time on the other. Same options as the `visual` project.
+ */
+export function newAppContext(browser: Browser): Promise<BrowserContext> {
+  return browser.newContext({ ...devices['Desktop Chrome'], locale: 'th-TH', deviceScaleFactor: 1 })
+}
+
+/** Waits `ms` of real time, then moves the paused page clock `ms` forward, so timers, transitions and slides finish. */
+export async function advance(page: Page, ms: number): Promise<void> {
+  await page.waitForTimeout(ms)
+  await page.clock.runFor(ms)
 }
 
 /** Turns off every CSS transition and animation of the page, so a panel that slides in is in place at once. */

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { APP_ORIGIN, LEGACY_ORIGIN, WIDTHS, disableAnimations, openForCapture, settle, shootAndCompare } from './capture'
+import { APP_ORIGIN, LEGACY_ORIGIN, WIDTHS, advance, newAppContext, disableAnimations, openForCapture, settle, shootAndCompare } from './capture'
 
 const hasWordPressImages = Boolean(process.env.WP_UPLOADS_DIR)
 
@@ -61,28 +61,30 @@ const STATES: State[] = [
 
 for (const state of STATES) {
   for (const width of WIDTHS) {
-    test(`${state.urlPath} ${state.name} at ${width}px looks like the legacy page`, async ({ page, context }) => {
+    test(`${state.urlPath} ${state.name} at ${width}px looks like the legacy page`, async ({ page, browser }) => {
       test.skip(
         Boolean(state.needsWordPressImages) && !hasWordPressImages,
         'its images exist only on the WordPress server; set WP_UPLOADS_DIR to a copy of its wp-content/uploads folder',
       )
-      const appPage = await context.newPage()
+      const appContext = await newAppContext(browser)
+      const appPage = await appContext.newPage()
       await openForCapture(page, LEGACY_ORIGIN, state.urlPath, width)
       await openForCapture(appPage, APP_ORIGIN, state.urlPath, width)
-      await page.waitForTimeout(500)
-      await appPage.waitForTimeout(500)
+      await advance(page, 500)
+      await advance(appPage, 500)
 
       const firstTag = state.urlPath.endsWith('reviews/') ? ((await page.locator('.review-beforeafter-item-tag-item').first().textContent())?.trim() ?? '') : ''
       for (const target of [page, appPage]) {
         await state.act(target, { firstTag })
         // The slides and the loader stop within two seconds.
-        await target.waitForTimeout(2000)
+        await advance(target, 2000)
         await settle(target)
       }
 
       const pair = await shootAndCompare(page, appPage, state.urlPath, width, state.name)
       expect.soft(pair.sameSize, `page height differs; diff image ${pair.diffImage}`).toBe(true)
       expect.soft(pair.ratio, `different pixels; diff image ${pair.diffImage}`).toBeLessThanOrEqual(pair.maxRatio)
+      await appContext.close()
     })
   }
 }

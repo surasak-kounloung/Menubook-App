@@ -11,6 +11,8 @@ const MAX_BYTES = 1_500_000
 
 test('the promotion page loads at most three slide images and 1.5 MB untouched', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1200, height: 1000 } })
+  // Like the capture pages: nothing that does not go to localhost is ever requested.
+  await context.route((url) => url.hostname !== 'localhost', (route) => route.abort('blockedbyclient'))
   const page = await context.newPage()
   const requested: string[] = []
   const bodies: Promise<number>[] = []

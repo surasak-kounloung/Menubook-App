@@ -4,7 +4,7 @@ import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { parse } from 'node-html-parser'
 
-import { APP_ORIGIN, LEGACY_ORIGIN, disableAnimations, openForCapture } from './capture'
+import { APP_ORIGIN, LEGACY_ORIGIN, advance, newAppContext, disableAnimations, openForCapture } from './capture'
 
 const LEGACY_ROOT = path.resolve('..')
 const hasWordPressImages = Boolean(process.env.WP_UPLOADS_DIR)
@@ -75,20 +75,22 @@ async function shownCards(page: Page): Promise<string[]> {
 
 for (const urlPath of PAGES) {
   for (const scenario of scenariosOf(urlPath)) {
-    test(`${urlPath} shows the same cards: ${scenario.title}`, async ({ page, context }) => {
+    test(`${urlPath} shows the same cards: ${scenario.title}`, async ({ page, browser }) => {
       test.skip(Boolean(scenario.skipReason), scenario.skipReason)
-      const appPage = await context.newPage()
+      const appContext = await newAppContext(browser)
+      const appPage = await appContext.newPage()
       await openForCapture(page, LEGACY_ORIGIN, urlPath, 1440)
       await openForCapture(appPage, APP_ORIGIN, urlPath, 1440)
-      await page.waitForTimeout(500)
-      await appPage.waitForTimeout(500)
+      await advance(page, 500)
+      await advance(appPage, 500)
 
       const shown: string[][] = []
       for (const target of [page, appPage]) {
         await scenario.act(target)
-        await target.waitForTimeout(2000)
+        await advance(target, 2000)
         shown.push(await shownCards(target))
       }
+      await appContext.close()
       expect(shown[1], 'the cards of the app, in order').toEqual(shown[0])
     })
   }
