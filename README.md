@@ -43,6 +43,12 @@ npm run test:e2e            # Playwright e2e tests (starts its own dev server on
 npm run test:e2e:prod       # the same tests plus the cache tests, on a production build (next build && next start)
 ```
 
+## ฐานข้อมูล: push กับ migrations
+
+- ฐานข้อมูล `menubook` และ `menubook_test` ใช้ push (Payload ปรับ schema ให้เองตอนเริ่ม) ฐานข้อมูลชื่ออื่นใช้ `npm run migrate` และ Payload จะไม่ push และไม่สร้างฐานข้อมูลที่หาไม่เจอ
+- หลังแก้ collection หรือช่องใด ให้รัน `npm run payload -- migrate:create <ชื่อสั้น>` แล้ว commit ไฟล์ที่ได้ใน `src/migrations/` (การทดสอบ snapshot จะล้มจนกว่าจะทำ)
+- ห้ามรัน `npm run migrate` กับ `menubook` หรือ `menubook_test` เพราะทั้งสองถูก push มาแล้ว
+
 ## นำเข้าข้อมูลจากเว็บเดิม (`migrate:legacy`)
 
 คำสั่งนี้อ่านเว็บเดิม (ไฟล์ HTML แบบ static) แล้วสร้างเนื้อหาทั้งหมดในหลังบ้านผ่าน Payload: สมุด เมนู หน้าแรก

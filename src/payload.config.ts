@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url'
 import { th } from '@payloadcms/translations/languages/th'
 import sharp from 'sharp'
 
+import { isDevDatabase } from './lib/database'
 import { Books } from './collections/Books'
 import { SlidePages } from './collections/SlidePages'
 import { ReviewPages } from './collections/ReviewPages'
@@ -20,6 +21,7 @@ import { SiteSettings } from './globals/SiteSettings'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+const databaseUrl = process.env.DATABASE_URL || ''
 
 export default buildConfig({
   admin: {
@@ -53,8 +55,13 @@ export default buildConfig({
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   db: postgresAdapter({
+    // `payload run` commands do not set NODE_ENV=production, so Payload would push the schema to, and create, any
+    // database they are pointed at; only the dev and test databases may be changed that way (the rest use migrations).
+    push: isDevDatabase(databaseUrl),
+    disableCreateDatabase: !isDevDatabase(databaseUrl),
+    migrationDir: path.resolve(dirname, 'migrations'),
     pool: {
-      connectionString: process.env.DATABASE_URL || '',
+      connectionString: databaseUrl,
     },
   }),
   upload: { limits: { fileSize: 20 * 1024 * 1024 } },

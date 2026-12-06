@@ -37,6 +37,8 @@ const eslintConfig = [
       '.next/',
       'src/payload-types.ts',
       'src/payload-generated-schema.ts',
+      // Written by `payload migrate:create`; regenerated, never edited by hand.
+      'src/migrations/',
       'playwright-report/',
       'test-results/',
       '.tmp/',

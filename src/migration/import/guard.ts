@@ -1,6 +1,10 @@
 import type { CollectionSlug, Payload } from 'payload'
 
+import { databaseName } from '@/lib/database'
+
 import { MigrationError } from './errors'
+
+export { databaseName }
 
 /** Content collections in an order that can be deleted: dependants before what they point to. */
 export const CONTENT_COLLECTIONS: CollectionSlug[] = [
@@ -12,18 +16,6 @@ export const CONTENT_COLLECTIONS: CollectionSlug[] = [
   'form-pages',
   'books',
 ]
-
-/** The database name of a connection string, or '' when there is none. */
-export function databaseName(databaseUrl: string | undefined): string {
-  // The name is the first path segment after the host; a URL without one has no readable name.
-  const match = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*\/([^/?#]+)/i.exec(databaseUrl ?? '')
-  if (!match) return ''
-  try {
-    return decodeURIComponent(match[1])
-  } catch {
-    return match[1]
-  }
-}
 
 export async function hasContent(payload: Payload): Promise<boolean> {
   for (const collection of [...CONTENT_COLLECTIONS, 'media' as const]) {
