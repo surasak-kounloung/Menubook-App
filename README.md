@@ -202,6 +202,27 @@ port 3000 ต้องว่างก่อนรัน และคำสั่
 ฟังก์ชัน seed ของการทดสอบเขียนฐานข้อมูลจากโปรเซสของการทดสอบ จึงเรียก `revalidatePublicCache()` (`tests/helpers/e2e.ts`)
 ซึ่งเข้าสู่ระบบด้วยผู้ใช้ `cache-e2e@test.local` แล้วเรียก endpoint ข้างบนทุกครั้งที่ seed เสร็จ
 
+**ชุดเทียบหน้าตากับเว็บเดิม (`npm run test:visual`):** ถ่ายภาพทุกหน้าของเว็บเดิม (โฟลเดอร์แม่ของโปรเจกต์ ซึ่งชุดนี้อ่านอย่างเดียว) และหน้าเดียวกันของ App
+ที่ความกว้าง 1440, 810 และ 390 พร้อมสถานะที่กดได้ (เมนู แถบ thumbnail สไลด์ที่เลื่อน แผงตัวกรอง ผลกรอง ผลค้นหา popup) แล้วเทียบทีละพิกเซล
+นอกจากนี้ยังเทียบรายการการ์ดรีวิวหลังกรองและค้นหา และวัดการโหลดครั้งแรกของหน้า `/promotion/`
+คำสั่งนี้รัน `npm run build && npm run start` บน port 3000 (ค่าใน `test.env` ฐานข้อมูล `menubook_test`) เสิร์ฟเว็บเดิมบน port 3100
+(เฉพาะ localhost) แล้วนำเข้าเว็บเดิมทั้งหมดลง `menubook_test` ก่อนเทียบ จึงใช้เวลาหลายนาที port 3000 และ 3100 ต้องว่างก่อนรัน
+ชุดนี้ไม่เรียกเว็บภายนอกเลย ทุกคำขอที่ไม่ไปที่ localhost ถูกบล็อก
+
+```bash
+npm run test:visual
+npm run test:visual -- -g "promotion"    # เฉพาะบางรายการ (ขั้นนำเข้ายังรันก่อนเสมอ)
+```
+
+- **ภาพความต่าง:** `test-results/visual/<หน้า>-<ความกว้าง>.png` (สถานะ: `<หน้า>-<สถานะ>-<ความกว้าง>.png`)
+  และ `test-results/visual/summary.json` สรุปทุกคู่ (อัตราพิกเซลที่ต่าง ขนาดหน้าเท่ากันหรือไม่ เกณฑ์ ผ่านหรือไม่)
+  ตัวเลขการโหลดหน้าโปรโมชั่นอยู่ที่ `test-results/visual/performance.json`
+  โฟลเดอร์ `test-results/` ถูก git ละเว้น และ Playwright ล้างทิ้งทุกครั้งที่เริ่มรัน
+- **เกณฑ์ผ่าน:** หน้าสูงเท่ากันและพิกเซลต่างไม่เกิน 1% (`MAX_DIFF_RATIO` ใน `tests/visual/compare.ts`) ความต่างที่ยอมรับโดยเจตนาลงใน `tests/visual/allowed.ts` พร้อมเหตุผล
+- **`WP_UPLOADS_DIR`:** หน้ารีวิวของสมุดหลัก (`/reviews/`, `/en/reviews/`, `/cn/reviews/`) ใช้รูปที่อยู่บนเซิร์ฟเวอร์ WordPress เท่านั้น
+  ตั้งตัวแปรนี้เป็นโฟลเดอร์สำเนาของ `wp-content/uploads` เพื่อให้นำเข้ารูปเหล่านั้นและตอบคำขอ `https://www.example.com/wp-content/uploads/*` จากโฟลเดอร์นี้ (ไม่ได้เรียกเว็บจริง)
+  ถ้าไม่ตั้ง การเทียบภาพและการเทียบผลกรองของสามหน้านี้ถูกข้าม แต่ยังตรวจว่า App ตอบ 200 ครบทุกหน้า
+
 ## Notes for later plans
 
 - Pages have a read-only `title`, `<slug> (<book name>)`, written on every save of the page and used in link pickers. Renaming a book does not update the titles of its pages until each page is saved again.
