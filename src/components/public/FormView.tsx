@@ -24,10 +24,11 @@ export function FormView({ view }: { view: FormPageView }): React.JSX.Element {
     <main className="main" style={{ paddingTop: '160px' }}>
       <section className="evaluation">
         <h1 className="evaluation-title">{view.heading}</h1>
+        {/* The legacy markup has white space between the form's controls; it is part of the inline layout. */}
         <form id="googleForm" onSubmit={submit}>
           {view.fields.map((field) => (
             <React.Fragment key={field.id}>
-              <label htmlFor={field.id}>{field.label}</label>
+              <label htmlFor={field.id}>{field.label}</label>{' '}
               {field.type === 'select' ? (
                 <select id={field.id} name={field.name}>
                   {field.options.map((option, i) => (
@@ -38,7 +39,7 @@ export function FormView({ view }: { view: FormPageView }): React.JSX.Element {
                 </select>
               ) : (
                 <input type="text" id={field.id} name={field.name} />
-              )}
+              )}{' '}
             </React.Fragment>
           ))}
           <button type="submit">{view.submitLabel}</button>
