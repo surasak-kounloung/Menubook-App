@@ -239,17 +239,6 @@ export interface Book {
  */
 export interface SlidePage {
   id: number;
-  book: number | Book;
-  /**
-   * การเปลี่ยน slug จะเปลี่ยน URL ของหน้า ลิงก์และแท็บเล็ตที่เปิด URL เดิมอยู่จะเปิดไม่ได้
-   */
-  slug: string;
-  title?: string | null;
-  locales: ('th' | 'en' | 'cn')[];
-  meta?: {
-    title?: string | null;
-    description?: string | null;
-  };
   slides?:
     | {
         image?: (number | null) | Media;
@@ -304,6 +293,17 @@ export interface SlidePage {
         id?: string | null;
       }[]
     | null;
+  book: number | Book;
+  /**
+   * การเปลี่ยน slug จะเปลี่ยน URL ของหน้า ลิงก์และแท็บเล็ตที่เปิด URL เดิมอยู่จะเปิดไม่ได้
+   */
+  slug: string;
+  title?: string | null;
+  locales: ('th' | 'en' | 'cn')[];
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+  };
   updatedAt: string;
   createdAt: string;
 }
@@ -669,16 +669,6 @@ export interface BooksSelect<T extends boolean = true> {
  * via the `definition` "slide-pages_select".
  */
 export interface SlidePagesSelect<T extends boolean = true> {
-  book?: T;
-  slug?: T;
-  title?: T;
-  locales?: T;
-  meta?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-      };
   slides?:
     | T
     | {
@@ -702,6 +692,16 @@ export interface SlidePagesSelect<T extends boolean = true> {
               id?: T;
             };
         id?: T;
+      };
+  book?: T;
+  slug?: T;
+  title?: T;
+  locales?: T;
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
       };
   updatedAt?: T;
   createdAt?: T;

@@ -20,7 +20,13 @@ const box = (name: string, label: string): NumberField => ({
 export const SlidePages: CollectionConfig = {
   slug: 'slide-pages',
   labels: { singular: 'หน้าสไลด์', plural: 'หน้าสไลด์' },
-  admin: { useAsTitle: 'title', group: 'เนื้อหา', preview: (doc, { locale, req }) => previewPath(req.payload, 'slide-pages', doc, locale) },
+  admin: {
+    useAsTitle: 'title',
+    // The list's columns as before the slides moved first (Payload otherwise takes the first fields).
+    defaultColumns: ['title', 'book', 'slug', 'locales'],
+    group: 'เนื้อหา',
+    preview: (doc, { locale, req }) => previewPath(req.payload, 'slide-pages', doc, locale),
+  },
   // A copy would keep the slug, which must be unique in its book.
   disableDuplicate: true,
   versions: { maxPerDoc: 20 },
@@ -32,7 +38,7 @@ export const SlidePages: CollectionConfig = {
     afterDelete: [revalidatePublicAfterDelete],
   },
   fields: [
-    ...pageFields(),
+    // First, so the cards are the first thing on the page (the approved mockup); the page fields follow.
     {
       name: 'slides',
       type: 'array',
@@ -57,5 +63,6 @@ export const SlidePages: CollectionConfig = {
         },
       ],
     },
+    ...pageFields(),
   ],
 }
