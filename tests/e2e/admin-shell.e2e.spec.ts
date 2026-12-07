@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-import { loginAs, seedAdminFixtures } from '../helpers/e2e'
+import { loginAs, seedAdminFixtures, waitForHydration } from '../helpers/e2e'
 
 test.describe('Back office shell', () => {
   let fixtures: Awaited<ReturnType<typeof seedAdminFixtures>>
@@ -72,5 +72,38 @@ test.describe('Back office shell', () => {
     await expect(page.locator('nav.nav__wrap').getByRole('link', { name: /Menubook/ })).toHaveAttribute('href', '/admin')
     const navBg = await page.locator('.nav').evaluate((el) => getComputedStyle(el).backgroundColor)
     expect(navBg).toBe('rgb(31, 63, 107)')
+  })
+
+  test('the flag bar replaces the language menu on every admin page', async ({ page }) => {
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
+    for (const url of ['/admin', '/admin/collections/reviews', `/admin/collections/slide-pages/${fixtures.slidePageId}`]) {
+      await page.goto(url)
+      await expect(page.locator('.locale-flags__item')).toHaveCount(3)
+      await expect(page.locator('.app-header__localizer')).toBeHidden()
+      await expect(page.locator('.locale-flags__item[aria-current="true"]')).toHaveAttribute('data-locale', 'th')
+    }
+  })
+
+  test('a flag switches the language', async ({ page }) => {
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
+    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await waitForHydration(page, '.locale-flags__item[data-locale="en"]')
+    await page.locator('.locale-flags__item[data-locale="en"]').click()
+    await expect(page).toHaveURL(/[?&]locale=en/)
+    await expect(page.locator('.locale-flags__item[aria-current="true"]')).toHaveAttribute('data-locale', 'en')
+  })
+
+  test('switching language with unsaved changes asks first', async ({ page }) => {
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
+    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await page.fill('#field-slug', 'promotion-x') // any edit makes the form modified
+    await page.locator('.locale-flags__item[data-locale="cn"]').click()
+    await expect(page.getByText('ออกโดยไม่บันทึก')).toBeVisible()
+    await page.getByRole('button', { name: 'อยู่หน้านี้ต่อ' }).click()
+    await expect(page).not.toHaveURL(/locale=cn/)
+    await expect(page.locator('#field-slug')).toHaveValue('promotion-x')
+    await page.locator('.locale-flags__item[data-locale="cn"]').click()
+    await page.getByRole('button', { name: 'ออกจากหน้านี้' }).click()
+    await expect(page).toHaveURL(/[?&]locale=cn/)
   })
 })

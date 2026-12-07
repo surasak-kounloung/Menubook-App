@@ -29,6 +29,7 @@ export default buildConfig({
     user: Users.slug,
     theme: 'light',
     components: {
+      actions: ['/components/admin/LocaleFlags#LocaleFlags'],
       graphics: {
         Logo: '/components/admin/graphics#AdminLogo',
         Icon: '/components/admin/graphics#AdminIcon',

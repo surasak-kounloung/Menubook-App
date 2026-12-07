@@ -155,3 +155,62 @@ body {
   border-radius: 12px;
   box-shadow: 0 1px 4px rgba(31, 63, 107, 0.12);
 }
+
+/* Flag language bar replaces Payload's language menu */
+.app-header__localizer,
+.app-header__localizer-spacing {
+  display: none !important;
+}
+
+.locale-flags {
+  align-items: center;
+  background: #e8ecf2;
+  border-radius: 10px;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+
+  &__item {
+    align-items: center;
+    border-radius: 8px;
+    color: #4a5a70;
+    display: inline-flex;
+    gap: 8px;
+    padding: 4px 12px;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--mb-navy);
+    }
+
+    &[aria-current='true'] {
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(31, 63, 107, 0.25);
+      color: var(--mb-navy);
+      font-weight: 500;
+    }
+
+    svg {
+      border-radius: 2px;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+      display: block;
+      flex: none;
+      height: 16px;
+      width: 24px;
+    }
+  }
+
+  &__code {
+    display: none;
+  }
+
+  @media (max-width: 767px) {
+    &__label {
+      display: none;
+    }
+
+    &__code {
+      display: inline;
+    }
+  }
+}
