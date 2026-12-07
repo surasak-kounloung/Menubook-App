@@ -493,6 +493,19 @@ test.describe('Slide cards', () => {
     const flag = (page: Page, code: 'th' | 'en' | 'cn') => page.locator(`.locale-flags__item[data-locale="${code}"]`)
     const leaveDialog = (page: Page) => page.getByText('ออกโดยไม่บันทึก')
 
+    test('a change on the cards alone asks before switching language', async ({ page }) => {
+      // Guards Payload's leave dialog against an upgrade: only the form state of the cards has changed.
+      const second = page.getByRole('switch', { name: 'แสดงสไลด์ 2', exact: true })
+      await second.click()
+      await flag(page, 'en').click()
+      await expect(leaveDialog(page)).toBeVisible()
+      await page.getByRole('button', { name: 'อยู่หน้านี้ต่อ' }).click()
+      await expect(leaveDialog(page)).toBeHidden()
+      await expect(page).not.toHaveURL(/locale=en/)
+      await expect(second).toHaveAttribute('aria-checked', 'true')
+      await expect(page.locator('.slide-cards__summary')).toHaveText('3 สไลด์ · กำลังแก้ภาษาไทย')
+    })
+
     test('the flag of the language being edited does nothing', async ({ page }) => {
       // Opened without ?locale=, as from the menu or the dashboard.
       const url = page.url()
