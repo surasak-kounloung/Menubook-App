@@ -544,5 +544,26 @@ test.describe('Slide cards', () => {
       await expect(bar).not.toHaveAttribute('aria-busy', 'true')
       await expect(page.getByRole('button', { name: '+ เพิ่มสไลด์' })).toBeEnabled()
     })
+
+    test('leaving while images upload asks first', async ({ page }) => {
+      let release!: () => void
+      const held = new Promise<void>((resolve) => (release = resolve))
+      await page.route('**/api/media', async (route) => {
+        if (route.request().method() === 'POST') await held
+        await route.continue()
+      })
+      // Nothing else has changed: only the upload can make Payload ask.
+      await expect(page.locator('#action-save')).toBeDisabled()
+      await uploadThrough(page, page.getByRole('button', { name: '+ เพิ่มสไลด์' }), [await jpegFile('leave.jpg', 151)])
+      await expect(page.locator('.slide-cards__progress')).toHaveText('กำลังอัปโหลด 0/1')
+      await flag(page, 'en').click()
+      await expect(leaveDialog(page)).toBeVisible()
+      await page.getByRole('button', { name: 'อยู่หน้านี้ต่อ' }).click()
+      await expect(leaveDialog(page)).toBeHidden()
+      await expect(page).not.toHaveURL(/locale=en/)
+      release()
+      await expect(page.locator('.slide-card')).toHaveCount(4)
+      await expect(page.locator('.slide-card').nth(3).locator('.slide-card__filename')).toHaveAttribute('title', /^leave-/)
+    })
   })
 })

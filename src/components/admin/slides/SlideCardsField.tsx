@@ -16,7 +16,7 @@ import {
 import type { ArrayFieldClientProps } from 'payload'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
-import { slideSummary } from '@/lib/admin/slideCards'
+import { checkUploadFile, slideSummary } from '@/lib/admin/slideCards'
 
 import { imageIdOf, SlideCard } from './SlideCard'
 import { DeleteSlideModal, MoveSlideModal, type SlideMenuAction } from './SlideCardMenu'
@@ -110,7 +110,7 @@ export function SlideCardsField(props: ArrayFieldClientProps): React.JSX.Element
   /** The ids of the images from `source`: picked in the library, or the files uploaded (refusals go to the errors). */
   const imagesFrom = async (source: ImageSource, multiple: boolean): Promise<(number | string)[]> => {
     if (source.from === 'library') return pickFromLibrary({ multiple })
-    const { ids, errors: failed } = await uploadFiles(multiple ? source.files : source.files.slice(0, 1))
+    const { ids, errors: failed } = await uploadFiles(source.files)
     setErrors(failed)
     return ids
   }
@@ -118,14 +118,20 @@ export function SlideCardsField(props: ArrayFieldClientProps): React.JSX.Element
   /**
    * Gives `apply` the ids of the images from `source`. While files upload, and until `apply` has put them in the form,
    * Payload's own upload status keeps its save button (and its save hotkey) disabled: a save then would leave them out.
+   * Leaving the page then would lose them too, so a batch with a file to upload marks the form modified: Payload's
+   * leave guard (its dialog, and the browser's warning when the tab closes) then asks first.
    */
   const withImages = async (source: ImageSource, multiple: boolean, apply: (ids: (number | string)[]) => void) => {
-    const uploads = source.from === 'files'
-    if (uploads) setUploadStatus?.('uploading')
+    // Changing an image takes the first file only.
+    const files = source.from === 'files' ? (multiple ? source.files : source.files.slice(0, 1)) : null
+    if (files) {
+      setUploadStatus?.('uploading')
+      if (files.some((file) => checkUploadFile(file) === null)) setModified(true)
+    }
     try {
-      apply(await imagesFrom(source, multiple))
+      apply(await imagesFrom(files ? { from: 'files', files } : source, multiple))
     } finally {
-      if (uploads) setUploadStatus?.('idle')
+      if (files) setUploadStatus?.('idle')
     }
   }
 
