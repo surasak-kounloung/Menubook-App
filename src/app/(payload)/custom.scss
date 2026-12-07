@@ -43,7 +43,6 @@ body {
   color: #fff;
   border-right: none;
 
-  .nav__label,
   .nav-group__toggle,
   .nav-group__toggle:hover,
   .nav__link,
@@ -51,7 +50,8 @@ body {
     color: #fff;
   }
 
-  .nav__label {
+  // The group headings (เนื้อหา, คลังรูป, ระบบ) are muted against the menu items.
+  .nav-group__label {
     opacity: 0.7;
   }
 

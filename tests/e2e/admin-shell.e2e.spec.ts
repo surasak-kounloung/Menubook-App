@@ -72,6 +72,8 @@ test.describe('Back office shell', () => {
     await expect(page.locator('nav.nav__wrap').getByRole('link', { name: /Menubook/ })).toHaveAttribute('href', '/admin')
     const navBg = await page.locator('.nav').evaluate((el) => getComputedStyle(el).backgroundColor)
     expect(navBg).toBe('rgb(31, 63, 107)')
+    // The group headings (เนื้อหา, คลังรูป, ระบบ) are muted against the menu items.
+    await expect(page.locator('.nav-group__label').first()).toHaveCSS('opacity', '0.7')
   })
 
   test("the save button keeps Payload's disabled look until something changes", async ({ page }) => {
