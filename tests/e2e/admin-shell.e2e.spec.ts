@@ -34,6 +34,27 @@ test.describe('Back office shell', () => {
     expect(whiteAncestors).toEqual([])
   })
 
+  const nearestBackdrop = (logo: import('@playwright/test').Locator) =>
+    logo.evaluate((el) => {
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        const bg = getComputedStyle(node).backgroundColor
+        if (bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') return bg
+      }
+      return null
+    })
+
+  test('the logo always has a navy backdrop (login and verify pages)', async ({ page }) => {
+    await page.goto('/admin/login')
+    const logo = page.locator('img[src="/assets/admin/logo-vsq.png"]').first()
+    await expect(logo).toBeVisible()
+    expect(await nearestBackdrop(logo)).toBe('rgb(31, 63, 107)')
+
+    await page.goto('/admin/users/verify/x')
+    const verifyLogo = page.locator('.template-minimal img[src="/assets/admin/logo-vsq.png"]').first()
+    await expect(verifyLogo).toBeVisible()
+    expect(await nearestBackdrop(verifyLogo)).toBe('rgb(31, 63, 107)')
+  })
+
   test('other minimal-template pages keep a white card with dark text', async ({ page }) => {
     await page.goto('/admin/forgot')
     const heading = page.locator('.template-minimal h1').first()

@@ -4,11 +4,20 @@ import React from 'react'
 const LOGO_SRC = '/assets/admin/logo-vsq.png'
 const LOGO_ALT = 'V Square Clinic'
 
-/** Login-page logo: the legacy 68x56 file at 2x, on the dark-blue background. */
+/** Page logo (login, verify): the legacy 68x56 file at 2x on its own navy backing, so it never sits on white. */
 export function AdminLogo(): React.JSX.Element {
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- a static admin logo, not a public page image
-    <img alt={LOGO_ALT} height={112} src={LOGO_SRC} style={{ height: 112, width: 136 }} width={136} />
+    <span
+      style={{
+        background: 'var(--mb-navy, #1f3f6b)',
+        borderRadius: 12,
+        display: 'inline-flex',
+        padding: 16,
+      }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- a static admin logo, not a public page image */}
+      <img alt={LOGO_ALT} height={112} src={LOGO_SRC} style={{ display: 'block', height: 112, width: 136 }} width={136} />
+    </span>
   )
 }
 
