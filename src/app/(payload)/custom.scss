@@ -140,6 +140,12 @@ body {
   }
 }
 
+/* The sticky document controls bar (save, preview) is solid white: Payload's 30% tint let scrolled content show through. */
+.doc-controls::before {
+  background: #fff;
+  opacity: 1;
+}
+
 /* Softer shapes */
 .btn {
   border-radius: 8px;
