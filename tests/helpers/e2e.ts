@@ -119,10 +119,19 @@ export async function readSlides(
 /** Payload's Thai toast after a document is saved (`general:updatedSuccessfully` in @payloadcms/translations th). */
 export const SAVE_SUCCESS_TOAST = 'แก้ไขสำเร็จ'
 
-/** Presses Payload's own save button and waits for its success toast. */
+/**
+ * Presses Payload's own save button and waits for the success toast of this save. The toasts already shown are marked
+ * first, so a toast left from an earlier save in the same test does not count. (Counting them instead would not do:
+ * a toast can expire while the save runs.)
+ */
 export async function saveDocument(page: Page): Promise<void> {
+  await page
+    .locator('.payload-toast-container .payload-toast-item')
+    .evaluateAll((toasts) => toasts.forEach((toast) => toast.setAttribute('data-e2e-earlier', '')))
   await page.locator('#action-save').click()
-  await expect(page.locator('.payload-toast-container')).toContainText(SAVE_SUCCESS_TOAST)
+  await expect(
+    page.locator('.payload-toast-container .toast-success:not([data-e2e-earlier])').filter({ hasText: SAVE_SUCCESS_TOAST }),
+  ).toHaveCount(1)
 }
 
 /** Logs in through the login form; waits for the sidebar nav, which does not depend on the UI language. */
