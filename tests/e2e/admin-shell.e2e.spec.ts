@@ -11,7 +11,7 @@ test.describe('Back office shell', () => {
 
   test('login page shows the logo on dark blue', async ({ page }) => {
     await page.goto('/admin/login')
-    const logo = page.locator('img[src="/assets/admin/logo-vsq.png"]').first()
+    const logo = page.locator('img[src="/assets/images/logo-vsq.png"]').first()
     await expect(logo).toBeVisible()
     expect((await logo.boundingBox())!.width).toBeLessThanOrEqual(136)
     const bg = await page.locator('.template-minimal').evaluate((el) => getComputedStyle(el).backgroundColor)
@@ -45,12 +45,12 @@ test.describe('Back office shell', () => {
 
   test('the logo always has a navy backdrop (login and verify pages)', async ({ page }) => {
     await page.goto('/admin/login')
-    const logo = page.locator('img[src="/assets/admin/logo-vsq.png"]').first()
+    const logo = page.locator('img[src="/assets/images/logo-vsq.png"]').first()
     await expect(logo).toBeVisible()
     expect(await nearestBackdrop(logo)).toBe('rgb(31, 63, 107)')
 
     await page.goto('/admin/users/verify/x')
-    const verifyLogo = page.locator('.template-minimal img[src="/assets/admin/logo-vsq.png"]').first()
+    const verifyLogo = page.locator('.template-minimal img[src="/assets/images/logo-vsq.png"]').first()
     await expect(verifyLogo).toBeVisible()
     expect(await nearestBackdrop(verifyLogo)).toBe('rgb(31, 63, 107)')
   })

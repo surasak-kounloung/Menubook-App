@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import React from 'react'
 
-const LOGO_SRC = '/assets/admin/logo-vsq.png'
+const LOGO_SRC = '/assets/images/logo-vsq.png'
 const LOGO_ALT = 'V Square Clinic'
 
 /** Page logo (login, verify): the legacy 68x56 file at 2x on its own navy backing, so it never sits on white. */
