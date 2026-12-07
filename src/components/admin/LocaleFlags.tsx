@@ -1,7 +1,6 @@
 'use client'
 
 import { useConfig, useLocale, useRouteTransition } from '@payloadcms/ui'
-import { useLocaleLoading } from '@payloadcms/ui/providers/Locale'
 import { useRouter, useSearchParams } from 'next/navigation'
 import React from 'react'
 
@@ -11,21 +10,27 @@ import { FlagCN, FlagGB, FlagTH } from './flags'
 
 const FLAGS: Record<string, (props: { className?: string }) => React.JSX.Element> = { cn: FlagCN, en: FlagGB, th: FlagTH }
 
-/** Flag language bar. Real links so Payload's unsaved-changes guard can intercept them. */
+/**
+ * Flag language bar. Real links so Payload's unsaved-changes guard can intercept them. The bar is busy while Payload's
+ * route transition runs (another language loading, or any other page): the slide cards lock on the same state.
+ */
 export function LocaleFlags(): React.JSX.Element | null {
   const { config } = useConfig()
   const locale = useLocale()
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { setLocaleIsLoading } = useLocaleLoading()
-  const { startRouteTransition } = useRouteTransition()
+  const { isTransitioning, startRouteTransition } = useRouteTransition()
 
   const locales = config.localization ? config.localization.locales : []
   if (locales.length === 0) return null
   const search = searchParams.toString()
 
   return (
-    <nav aria-label="ภาษา" className="locale-flags">
+    <nav
+      aria-busy={isTransitioning || undefined}
+      aria-label="ภาษา"
+      className={isTransitioning ? 'locale-flags locale-flags--loading' : 'locale-flags'}
+    >
       {locales.map((item) => {
         const Flag = FLAGS[item.code]
         const href = localeHref(search, item.code)
@@ -41,7 +46,6 @@ export function LocaleFlags(): React.JSX.Element | null {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
               event.preventDefault()
               if (item.code === locale.code) return
-              setLocaleIsLoading(true)
               startRouteTransition(() => router.push(href))
             }}
           >

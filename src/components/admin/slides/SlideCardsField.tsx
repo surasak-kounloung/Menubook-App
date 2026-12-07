@@ -11,6 +11,7 @@ import {
   useFormFields,
   useLocale,
   useModal,
+  useRouteTransition,
 } from '@payloadcms/ui'
 import type { ArrayFieldClientProps } from 'payload'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
@@ -45,9 +46,11 @@ export function SlideCardsField(props: ArrayFieldClientProps): React.JSX.Element
   const { openModal } = useModal()
   const { setUploadStatus } = useDocumentInfo()
   const { code: localeCode } = useLocale()
+  const { isTransitioning } = useRouteTransition()
   const count = rows.length
   // As in Payload's array field: while the form saves or loads, a change would be undone by the server's answer.
-  const locked = Boolean(props.readOnly) || disabled
+  // Likewise while another language (or page) loads: the view is replaced and a change then would be lost.
+  const locked = Boolean(props.readOnly) || disabled || isTransitioning
   // The row a move or delete dialog acts on, by id: its index is read again when the dialog confirms.
   const [target, setTarget] = useState<string | null>(null)
   const targetIndex = target === null ? -1 : rows.findIndex((row) => row.id === target)

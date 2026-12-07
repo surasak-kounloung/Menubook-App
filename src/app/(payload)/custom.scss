@@ -218,6 +218,12 @@ body {
     display: none;
   }
 
+  // Payload's route transition runs: another language (or another page) is loading.
+  &--loading &__item {
+    cursor: progress;
+    opacity: 0.6;
+  }
+
   @media (max-width: 767px) {
     &__label {
       display: none;

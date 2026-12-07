@@ -488,4 +488,42 @@ test.describe('Slide cards', () => {
       await expect(page.locator('.slide-card').nth(3).locator('.slide-card__filename')).toHaveAttribute('title', /^dropped-/)
     })
   })
+
+  test.describe('the flag bar', () => {
+    const flag = (page: Page, code: 'th' | 'en' | 'cn') => page.locator(`.locale-flags__item[data-locale="${code}"]`)
+
+    test('while a language loads the bar shows it and the cards cannot change', async ({ page }) => {
+      // Hold the English page, so the switch stays in flight until the checks are done.
+      let release!: () => void
+      const held = new Promise<void>((resolve) => (release = resolve))
+      let holding = 0
+      await page.route(
+        (url) => url.pathname === `/admin/collections/slide-pages/${fx.slidePageId}` && url.searchParams.get('locale') === 'en',
+        async (route) => {
+          if (route.request().method() === 'GET') {
+            holding++
+            await held
+          }
+          await route.continue()
+        },
+      )
+      const bar = page.locator('nav.locale-flags')
+      await expect(bar).not.toHaveAttribute('aria-busy', 'true')
+      await flag(page, 'en').click()
+      await expect.poll(() => holding).toBeGreaterThan(0)
+      await expect(page).not.toHaveURL(/locale=en/)
+      await expect(bar).toHaveAttribute('aria-busy', 'true')
+      await expect(bar).toHaveClass(/\blocale-flags--loading\b/)
+      const first = page.locator('.slide-card').first()
+      await expect(first.locator('.slide-card__switch')).toBeDisabled()
+      await expect(first.getByRole('button', { name: 'ตัวเลือกสไลด์ 1', exact: true })).toBeDisabled()
+      await expect(page.getByRole('button', { name: '+ เพิ่มสไลด์' })).toBeDisabled()
+      await expect(first).not.toHaveClass(/\bslide-card--draggable\b/)
+      release()
+      await expect(page).toHaveURL(/[?&]locale=en/)
+      await expect(page.locator('.slide-cards__empty')).toContainText('ยังไม่มีสไลด์ในภาษานี้')
+      await expect(bar).not.toHaveAttribute('aria-busy', 'true')
+      await expect(page.getByRole('button', { name: '+ เพิ่มสไลด์' })).toBeEnabled()
+    })
+  })
 })
