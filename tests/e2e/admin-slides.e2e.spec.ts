@@ -316,6 +316,10 @@ test.describe('Slide cards', () => {
         await jpegFile('new-2.jpg', 72),
       ])
       await expect(page.locator('.slide-card')).toHaveCount(5)
+      // The last card added is highlighted for a moment and scrolled into view.
+      const last = page.locator('.slide-card').nth(4)
+      await expect(last).toHaveClass(/\bslide-card--new\b/)
+      await expect(last).toBeInViewport({ ratio: 1 })
       await saveDocument(page) // Review Focus 1: saved right away, no wait for the rows to settle
       const th = await readSlides(fx.slidePageId, 'th')
       expect(th).toHaveLength(5)
@@ -323,6 +327,21 @@ test.describe('Slide cards', () => {
       expect(await filenameOf(th[3].image)).toMatch(/^new-1-/)
       expect(await filenameOf(th[4].image)).toMatch(/^new-2-/)
       expect(await readSlides(fx.slidePageId, 'en')).toEqual([])
+    })
+
+    test('the highlight stays on the card just added when another card moves', async ({ page }) => {
+      await uploadThrough(page, page.getByRole('button', { name: '+ เพิ่มสไลด์' }), [await jpegFile('ring.jpg', 161)])
+      const added = page.locator('.slide-card').nth(3)
+      await expect(added).toHaveClass(/\bslide-card--new\b/)
+      const addedId = await added.getAttribute('data-row-id')
+      // Slide 1 moves after it, so the new slide becomes the third card.
+      await openCardMenu(page, 0)
+      await page.getByRole('menuitem', { name: 'ย้ายไปท้ายสุด' }).click()
+      const last = page.locator('.slide-card').nth(3)
+      await expect(last.locator('.slide-card__filename')).toHaveAttribute('title', fx.media[0].filename!)
+      await expect(page.locator('.slide-card').nth(2)).toHaveAttribute('data-row-id', addedId!)
+      // Read once, not retried: a ring that followed the position would now be on slide 1 for the rest of its moment.
+      expect(await last.getAttribute('class')).not.toMatch(/\bslide-card--new\b/)
     })
 
     test('a card just added only shows until the server has filled in its row', async ({ page }) => {

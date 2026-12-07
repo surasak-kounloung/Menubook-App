@@ -65,8 +65,14 @@ export function SlideCardsField(props: ArrayFieldClientProps): React.JSX.Element
   const busy = uploading !== null
   // Files refused or not uploaded, shown until dismissed or until the next upload.
   const [errors, setErrors] = useState<string[]>([])
-  // The last card added, highlighted for a moment.
-  const [newIndex, setNewIndex] = useState<number | null>(null)
+  // The last card added, highlighted for a moment. Its index is known when it is added; once its row is in the form,
+  // the highlight follows the row's id, so it stays on that card when cards move.
+  const [addedIndex, setAddedIndex] = useState<number | null>(null)
+  const [newRowId, setNewRowId] = useState<string | null>(null)
+  if (addedIndex !== null && addedIndex < count) {
+    setAddedIndex(null)
+    setNewRowId(rows[addedIndex].id)
+  }
   const [dropping, setDropping] = useState(false)
   // dragenter and dragleave also come from the children the files pass over.
   const dragDepth = useRef(0)
@@ -151,7 +157,7 @@ export function SlideCardsField(props: ArrayFieldClientProps): React.JSX.Element
           },
         }),
       )
-      setNewIndex(start + ids.length - 1)
+      setAddedIndex(start + ids.length - 1)
     })
 
   const changeImage = (rowId: string, source: ImageSource) =>
@@ -168,13 +174,13 @@ export function SlideCardsField(props: ArrayFieldClientProps): React.JSX.Element
     })
 
   useEffect(() => {
-    if (newIndex === null) return
+    if (newRowId === null) return
     rootRef.current
-      ?.querySelector(`.slide-card[data-index="${newIndex}"]`)
+      ?.querySelector(`.slide-card[data-row-id="${newRowId}"]`)
       ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    const timer = setTimeout(() => setNewIndex(null), NEW_CARD_MS)
+    const timer = setTimeout(() => setNewRowId(null), NEW_CARD_MS)
     return () => clearTimeout(timer)
-  }, [newIndex])
+  }, [newRowId])
 
   // Image files dragged from the computer onto the cards add slides, as "อัปโหลดจากเครื่อง" does.
   const canDrop = !locked && !busy
@@ -294,7 +300,7 @@ export function SlideCardsField(props: ArrayFieldClientProps): React.JSX.Element
                     count={count}
                     hasError={errorPaths.some((errorPath) => errorPath.startsWith(`${path}.${index}.`))}
                     index={index}
-                    isNew={index === newIndex}
+                    isNew={row.id === newRowId}
                     mediaById={mediaById}
                     onAction={(action) => onAction(index, action)}
                     onPickImage={(source) => void changeImage(row.id, source)}
