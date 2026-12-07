@@ -294,6 +294,70 @@ body {
 /* Slide cards: the `slides` field of a slide page */
 .slide-cards {
   margin-bottom: var(--spacing-field, 24px);
+  position: relative;
+
+  // Image files dragged over the cards.
+  &--drop {
+    border-radius: 12px;
+    outline: 2px dashed var(--mb-primary);
+    outline-offset: 6px;
+  }
+
+  &__drop-hint {
+    background: rgba(232, 241, 253, 0.9);
+    border-radius: 12px;
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
+    z-index: 2;
+
+    // Stays in view over a long grid.
+    span {
+      color: var(--mb-navy);
+      display: block;
+      font-size: 18px;
+      font-weight: 500;
+      padding: 32px 0;
+      position: sticky;
+      text-align: center;
+      top: 40vh;
+    }
+  }
+
+  &__progress {
+    color: var(--mb-primary);
+    font-weight: 500;
+    margin: 0;
+  }
+
+  &__errors {
+    align-items: flex-start;
+    background: #fdecea;
+    border: 1px solid #f5c2bd;
+    border-radius: 12px;
+    color: #a3261b;
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 10px 12px;
+
+    ul {
+      flex: 1 1 auto;
+      margin: 0;
+      padding-left: 20px;
+    }
+  }
+
+  &__errors-close {
+    background: #fff;
+    border: 1px solid #f5c2bd;
+    border-radius: 8px;
+    color: #a3261b;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    padding: 3px 10px;
+  }
 
   &__header {
     align-items: center;
@@ -411,6 +475,17 @@ body {
     cursor: grabbing;
     opacity: 0.92;
     z-index: 1;
+  }
+
+  // Just added, waiting for the rest of its form state.
+  &--loading {
+    opacity: 0.7;
+  }
+
+  // The last card added, for a moment.
+  &--new {
+    animation: slide-card-new 2s ease-out;
+    box-shadow: 0 0 0 3px var(--mb-blue);
   }
 
   &__media {
@@ -584,18 +659,6 @@ body {
     }
   }
 
-  // Payload's popup is driven by the ⋯ button; its empty trigger box lies over the button so the menu opens below it.
-  &__menu-anchor {
-    display: inline-flex;
-    position: relative;
-  }
-
-  &__menu-popup {
-    inset: 0;
-    pointer-events: none;
-    position: absolute;
-  }
-
   &__change:disabled,
   &__pick:disabled,
   &__menu:disabled {
@@ -607,6 +670,25 @@ body {
     color: #d92d20;
     font-size: 13px;
     margin: 0;
+  }
+}
+
+@keyframes slide-card-new {
+  from {
+    box-shadow: 0 0 0 6px var(--mb-blue);
+  }
+}
+
+/* A button with a menu (MenuButton): Payload's popup is driven by the button; its empty trigger box lies over the
+   button so the menu opens below it. */
+.slide-menu {
+  display: inline-flex;
+  position: relative;
+
+  &__popup {
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
   }
 }
 

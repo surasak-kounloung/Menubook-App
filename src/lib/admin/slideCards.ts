@@ -26,3 +26,16 @@ export function mediaBatchUrl(ids: (number | string)[]): string | null {
   if (unique.length === 0) return null
   return `/api/media?depth=0&pagination=false&where[id][in]=${unique.map(encodeURIComponent).join(',')}`
 }
+
+/** The largest file the media collection takes, as on the server. */
+export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+
+/** The image types the media collection takes, as on the server. */
+export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+/** Why a file cannot be uploaded as a slide image, in Thai and starting with its name, or `null` when it can. */
+export function checkUploadFile(file: { name: string; type: string; size: number }): string | null {
+  if (!ACCEPTED_TYPES.includes(file.type)) return `${file.name}: ใช้ได้เฉพาะไฟล์ JPG, PNG หรือ WebP`
+  if (file.size > MAX_UPLOAD_BYTES) return `${file.name}: ไฟล์ใหญ่เกิน 20MB`
+  return null
+}

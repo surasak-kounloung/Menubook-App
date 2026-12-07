@@ -18,20 +18,37 @@ const ITEMS: { action: SlideMenuAction; label: string }[] = [
 /** As Payload's ConfirmationModal outside a drawer: `drawerZBase` (100) + edit depth 1. */
 const MODAL_Z_INDEX = 101
 
-type MenuProps = {
-  /** The card's 1-based number. */
-  number: number
-  count: number
+/** One entry of a `MenuButton` menu. */
+export type MenuItem = { key: string; label: string; disabled?: boolean; onSelect: () => void }
+
+type MenuButtonProps = {
+  /** Class of the button. */
+  className: string
+  /** Accessible name of the menu. */
+  menuLabel: string
+  /** Accessible name of the button, when its content does not give one (as the ⋯ of a card does not). */
+  buttonLabel?: string
   disabled: boolean
-  onAction: (action: SlideMenuAction) => void
+  items: MenuItem[]
+  /** Where the menu lines up with the button, when there is room (Payload's popup). */
+  horizontalAlign?: 'center' | 'left' | 'right'
+  children: React.ReactNode
 }
 
 /**
- * The card's ⋯ button and its menu, in Payload's popup. The button is our own so that it carries its name and
- * state; the popup follows `open` through `forceOpen` and reports each way it closes itself (a press outside it,
- * Escape, a chosen item) through `onToggleClose`.
+ * A button that opens a menu in Payload's popup. The button is our own so that it carries its name and state; the
+ * popup follows `open` through `forceOpen` and reports each way it closes itself (a press outside it, Escape, a chosen
+ * item) through `onToggleClose`.
  */
-export function SlideCardMenu({ number, count, disabled, onAction }: MenuProps): React.JSX.Element {
+export function MenuButton({
+  className,
+  menuLabel,
+  buttonLabel,
+  disabled,
+  items,
+  horizontalAlign = 'right',
+  children,
+}: MenuButtonProps): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -61,22 +78,13 @@ export function SlideCardMenu({ number, count, disabled, onAction }: MenuProps):
     return () => cancelAnimationFrame(frame)
   }, [open])
 
-  const enabled: Record<SlideMenuAction, boolean> = {
-    first: number > 1,
-    last: number < count,
-    position: count > 1,
-    links: true,
-    delete: true,
-  }
-  const label = `ตัวเลือกสไลด์ ${number}`
-
   return (
-    <span className="slide-card__menu-anchor">
+    <span className="slide-menu">
       <button
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label={label}
-        className="slide-card__menu"
+        aria-label={buttonLabel}
+        className={className}
         disabled={disabled}
         onClick={(event) => {
           const fromKeyboard = event.detail === 0
@@ -93,34 +101,34 @@ export function SlideCardMenu({ number, count, disabled, onAction }: MenuProps):
         ref={buttonRef}
         type="button"
       >
-        ⋯
+        {children}
       </button>
       <Popup
         buttonType="none"
-        className="slide-card__menu-popup"
+        className="slide-menu__popup"
         forceOpen={open && !disabled}
-        horizontalAlign="right"
+        horizontalAlign={horizontalAlign}
         onToggleClose={onToggleClose}
         render={() =>
           open ? (
             // The items close the menu themselves (data-popup-prevent-close): if the popup closed it on the click, the
             // item would be unmounted before React could deliver that click to it.
-            <div aria-label={label} data-popup-prevent-close ref={menuRef} role="menu">
+            <div aria-label={menuLabel} data-popup-prevent-close ref={menuRef} role="menu">
               <PopupList.ButtonGroup buttonSize="small">
-                {ITEMS.map(({ action, label: itemLabel }) => (
+                {items.map((item) => (
                   <button
-                    className={`popup-button-list__button${enabled[action] ? '' : ' popup-button-list__disabled'}`}
-                    disabled={!enabled[action]}
-                    key={action}
+                    className={`popup-button-list__button${item.disabled ? ' popup-button-list__disabled' : ''}`}
+                    disabled={item.disabled}
+                    key={item.key}
                     onClick={() => {
                       buttonRef.current?.focus()
                       setOpen(false)
-                      onAction(action)
+                      item.onSelect()
                     }}
                     role="menuitem"
                     type="button"
                   >
-                    {itemLabel}
+                    {item.label}
                   </button>
                 ))}
               </PopupList.ButtonGroup>
@@ -130,6 +138,43 @@ export function SlideCardMenu({ number, count, disabled, onAction }: MenuProps):
         size="fit-content"
       />
     </span>
+  )
+}
+
+type MenuProps = {
+  /** The card's 1-based number. */
+  number: number
+  count: number
+  disabled: boolean
+  onAction: (action: SlideMenuAction) => void
+}
+
+/** The card's ⋯ button and its menu. */
+export function SlideCardMenu({ number, count, disabled, onAction }: MenuProps): React.JSX.Element {
+  const enabled: Record<SlideMenuAction, boolean> = {
+    first: number > 1,
+    last: number < count,
+    position: count > 1,
+    links: true,
+    delete: true,
+  }
+  const label = `ตัวเลือกสไลด์ ${number}`
+
+  return (
+    <MenuButton
+      buttonLabel={label}
+      className="slide-card__menu"
+      disabled={disabled}
+      items={ITEMS.map(({ action, label: itemLabel }) => ({
+        key: action,
+        label: itemLabel,
+        disabled: !enabled[action],
+        onSelect: () => onAction(action),
+      }))}
+      menuLabel={label}
+    >
+      ⋯
+    </MenuButton>
   )
 }
 

@@ -1,6 +1,9 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
+
+import type { Media } from '@/payload-types'
 
 import { loginAs, readSlides, SAVE_SUCCESS_TOAST, saveDocument, seedSlideCardFixtures, waitForHydration } from '../helpers/e2e'
+import { makeImage, uploadImage } from '../helpers/images'
 import { getTestPayload } from '../helpers/testPayload'
 
 async function openSlidePage(page: Page, id: number | string): Promise<void> {
@@ -37,6 +40,34 @@ async function openCardMenu(page: Page, index: number): Promise<void> {
     .getByRole('button', { name: `ตัวเลือกสไลด์ ${index + 1}`, exact: true })
     .click()
   await expect(page.getByRole('menu')).toBeVisible()
+}
+
+type FileInput = { name: string; mimeType: string; buffer: Buffer }
+
+/** A small JPEG file for a file input; different seeds give different bytes (and so different stored names). */
+async function jpegFile(name: string, seed: number): Promise<FileInput> {
+  return { name, mimeType: 'image/jpeg', buffer: await makeImage({ width: 400, height: 500, format: 'jpeg', seed }) }
+}
+
+/** Adds a JPEG to the media library from the test process, as an image uploaded earlier. */
+async function libraryImage(name: string, seed: number): Promise<Media> {
+  const data = await makeImage({ width: 800, height: 1000, format: 'jpeg', seed })
+  return uploadImage(await getTestPayload(), name, data, 'image/jpeg')
+}
+
+/** Opens the image popup of `button` and gives `files` to the file chooser that "อัปโหลดจากเครื่อง" opens. */
+async function uploadThrough(page: Page, button: Locator, files: FileInput[]): Promise<void> {
+  await button.click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('menuitem', { name: 'อัปโหลดจากเครื่อง' }).click()
+  await (await chooser).setFiles(files)
+}
+
+/** The stored filename of a media document. */
+async function filenameOf(id: number | string | null): Promise<string> {
+  if (id === null) return ''
+  const media = await (await getTestPayload()).findByID({ collection: 'media', id, depth: 0, overrideAccess: true })
+  return media.filename ?? ''
 }
 
 test.describe('Slide cards', () => {
@@ -226,6 +257,205 @@ test.describe('Slide cards', () => {
       await expect(first.locator('.slide-card__error')).toHaveText('มีข้อผิดพลาด แก้ได้ในมุมมองรายการ')
       await expect(page.locator('.slide-card--error')).toHaveCount(1)
       expect((await readSlides(fx.slidePageId, 'th')).map((s) => s.hotspots)).toEqual([0, 1, 0])
+    })
+
+    test('pressing and moving inside an open menu does not drag its card', async ({ page }) => {
+      await openCardMenu(page, 0)
+      // A point of the menu's popup (portalled out of the card) that is not one of its buttons.
+      const point = await page.getByRole('menu').evaluate((menu) => {
+        const content = menu.closest('.popup__content')!
+        const box = content.getBoundingClientRect()
+        for (let y = box.top + 1; y < box.bottom; y += 2) {
+          for (let x = box.left + 1; x < box.right; x += 2) {
+            const hit = document.elementFromPoint(x, y)
+            if (hit && content.contains(hit) && !hit.closest('button')) return { x, y }
+          }
+        }
+        return null
+      })
+      expect(point).not.toBeNull()
+      const target = (await page.locator('.slide-card').nth(2).locator('.slide-card__media').boundingBox())!
+      await page.mouse.move(point!.x, point!.y)
+      await page.mouse.down()
+      await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 20 })
+      await expect(page.locator('.slide-card--dragging')).toHaveCount(0)
+      await page.mouse.up()
+      await expect(page.locator('.slide-card').first().locator('.slide-card__filename')).toHaveAttribute('title', fx.media[0].filename!)
+    })
+  })
+
+  test.describe('changing and adding images', () => {
+    let m1: number, m2: number
+    test.beforeEach(() => {
+      ;[, m1, m2] = fx.media.map((m) => m.id)
+    })
+
+    test('change image from the library replaces only that slide', async ({ page }) => {
+      const extra = await libraryImage('extra.jpg', 50)
+      const first = page.locator('.slide-card').first()
+      await first.getByRole('button', { name: 'เปลี่ยนรูป', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'เลือกจากคลังรูป' }).click()
+      await page.locator('.list-drawer').getByText(extra.filename!, { exact: true }).click()
+      await expect(page.locator('.list-drawer')).toHaveCount(0)
+      await expect(first.locator('.slide-card__filename')).toHaveAttribute('title', extra.filename!)
+      await saveDocument(page)
+      expect((await readSlides(fx.slidePageId, 'th')).map((s) => s.image)).toEqual([extra.id, m1, m2])
+    })
+
+    test('changing the image of a slide with links warns about their position', async ({ page }) => {
+      const second = page.locator('.slide-card').nth(1)
+      await uploadThrough(page, second.getByRole('button', { name: 'เปลี่ยนรูป', exact: true }), [await jpegFile('change.jpg', 60)])
+      await expect(page.getByText('สไลด์นี้มีลิงก์บนรูป 1 จุด ตรวจตำแหน่งลิงก์ในมุมมองรายการ')).toBeVisible()
+      await expect(second.locator('.slide-card__filename')).toHaveAttribute('title', /^change-/)
+      await expect(second.locator('.slide-card__links')).toHaveText('ลิงก์ 1')
+    })
+
+    test('adding several images appends them in order in this language only', async ({ page }) => {
+      await uploadThrough(page, page.getByRole('button', { name: '+ เพิ่มสไลด์' }), [
+        await jpegFile('new-1.jpg', 71),
+        await jpegFile('new-2.jpg', 72),
+      ])
+      await expect(page.locator('.slide-card')).toHaveCount(5)
+      await saveDocument(page) // Review Focus 1: saved right away, no wait for the rows to settle
+      const th = await readSlides(fx.slidePageId, 'th')
+      expect(th).toHaveLength(5)
+      expect(th.slice(3).every((s) => s.visible && s.image !== null)).toBe(true)
+      expect(await filenameOf(th[3].image)).toMatch(/^new-1-/)
+      expect(await filenameOf(th[4].image)).toMatch(/^new-2-/)
+      expect(await readSlides(fx.slidePageId, 'en')).toEqual([])
+    })
+
+    test('a card just added only shows until the server has filled in its row', async ({ page }) => {
+      // Hold Payload's form-state requests (server actions POSTed to the page) so the added row stays loading.
+      let release!: () => void
+      const held = new Promise<void>((resolve) => (release = resolve))
+      await page.route(
+        (url) => url.pathname === `/admin/collections/slide-pages/${fx.slidePageId}`,
+        async (route) => {
+          if (route.request().method() === 'POST') await held
+          await route.continue()
+        },
+      )
+      await uploadThrough(page, page.getByRole('button', { name: '+ เพิ่มสไลด์' }), [await jpegFile('wait.jpg', 131)])
+      const added = page.locator('.slide-card').nth(3)
+      await expect(added).toHaveClass(/\bslide-card--loading\b/)
+      await expect(added).not.toHaveClass(/\bslide-card--draggable\b/)
+      await expect(added.getByRole('switch', { name: 'แสดงสไลด์ 4', exact: true })).toBeDisabled()
+      await expect(added.getByRole('button', { name: 'ตัวเลือกสไลด์ 4', exact: true })).toBeDisabled()
+      await expect(added.getByRole('button', { name: 'เปลี่ยนรูป', exact: true })).toBeDisabled()
+      await expect(added.locator('.slide-card__empty')).toHaveCount(0)
+      await expect(added.locator('.slide-card__image')).toHaveAttribute('src', /^\/media\//)
+      release()
+      await expect(added).not.toHaveClass(/\bslide-card--loading\b/)
+      await expect(added.getByRole('switch', { name: 'แสดงสไลด์ 4', exact: true })).toBeEnabled()
+      await expect(added).toHaveClass(/\bslide-card--draggable\b/)
+    })
+
+    test('a gif or an oversize file is refused by name and the rest are added', async ({ page }) => {
+      // Review Focus 2. The upload is held at first, to see its progress.
+      let release!: () => void
+      const held = new Promise<void>((resolve) => (release = resolve))
+      await page.route('**/api/media', async (route) => {
+        if (route.request().method() === 'POST') await held
+        await route.continue()
+      })
+      const add = page.getByRole('button', { name: '+ เพิ่มสไลด์' })
+      await uploadThrough(page, add, [
+        await jpegFile('ok.jpg', 81),
+        { name: 'bad.gif', mimeType: 'image/gif', buffer: await makeImage({ width: 1, height: 1, format: 'gif', seed: 1 }) },
+        { name: 'big.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(20 * 1024 * 1024 + 1) },
+      ])
+      // Only the file that may go is uploaded; meanwhile no other image can be picked.
+      await expect(page.locator('.slide-cards__progress')).toHaveText('กำลังอัปโหลด 0/1')
+      await expect(add).toBeDisabled()
+      release()
+      await expect(page.locator('.slide-cards__progress')).toHaveCount(0)
+      await expect(add).toBeEnabled()
+      const errors = page.locator('.slide-cards__errors')
+      await expect(errors).toContainText('bad.gif: ใช้ได้เฉพาะไฟล์ JPG, PNG หรือ WebP')
+      await expect(errors).toContainText('big.jpg: ไฟล์ใหญ่เกิน 20MB')
+      await expect(page.locator('.slide-card')).toHaveCount(4)
+      await errors.getByRole('button', { name: 'ปิด' }).click()
+      await expect(errors).toHaveCount(0)
+    })
+
+    test('several images from the library are added in the order they were ticked', async ({ page }) => {
+      const a = await libraryImage('pick-a.jpg', 91)
+      const b = await libraryImage('pick-b.jpg', 92)
+      await page.getByRole('button', { name: '+ เพิ่มสไลด์' }).click()
+      await page.getByRole('menuitem', { name: 'เลือกจากคลังรูป' }).click()
+      const drawer = page.locator('.list-drawer')
+      await expect(drawer.locator('tr', { hasText: b.filename! })).toBeVisible()
+      // Tick the one shown lower first, so the order of ticking is not the order of the list.
+      const shown = await drawer.locator('tbody tr').allTextContents()
+      const lowerFirst = shown.findIndex((text) => text.includes(a.filename!)) > shown.findIndex((text) => text.includes(b.filename!)) ? [a, b] : [b, a]
+      for (const media of lowerFirst) {
+        await drawer.locator('tr', { hasText: media.filename! }).locator('input[type="checkbox"]').check()
+      }
+      await drawer.getByText('เลือก 2', { exact: true }).click()
+      await expect(page.locator('.slide-card')).toHaveCount(5)
+      await saveDocument(page)
+      expect((await readSlides(fx.slidePageId, 'th')).map((s) => s.image).slice(3)).toEqual(lowerFirst.map((m) => m.id))
+    })
+
+    test('cards added in card view work in the list view', async ({ page }) => {
+      // Review Focus 3
+      await uploadThrough(page, page.getByRole('button', { name: '+ เพิ่มสไลด์' }), [await jpegFile('list-1.jpg', 101)])
+      await expect(page.locator('.slide-card')).toHaveCount(4)
+      // The new row has the rest of its form state (its links among it) once the server has answered.
+      await expect(page.locator('.slide-card').nth(3)).not.toHaveClass(/\bslide-card--loading\b/)
+      await page.getByRole('button', { name: 'แบบรายการ (ละเอียด)' }).click()
+      // Rows open collapsed in the list view (initCollapsed), the new one too.
+      const row = page.locator('#slides-row-3')
+      await row.locator('.collapsible__toggle--collapsed').first().click()
+      await page.locator('#field-slides__3__hotspots > .array-field__add-row').click()
+      await expect(page.locator('#field-slides__3__hotspots__0__x')).toBeVisible()
+      // A complete link, so the page saves: an external URL and its box on the image.
+      await row.getByText('URL ภายนอก', { exact: true }).click()
+      await page.locator('#field-slides__3__hotspots__0__link__url').fill('https://example.com/promo')
+      for (const [name, value] of [['x', '10'], ['y', '20'], ['width', '300'], ['height', '200']]) {
+        await page.locator(`#field-slides__3__hotspots__0__${name}`).fill(value)
+      }
+      await page.getByRole('button', { name: 'แบบการ์ด' }).click()
+      await expect(page.locator('.slide-card')).toHaveCount(4)
+      const fourth = page.locator('.slide-card').nth(3)
+      await expect(fourth.locator('.slide-card__image')).toHaveAttribute('src', /^\/media\//)
+      await expect(fourth.locator('.slide-card__links')).toHaveText('ลิงก์ 1')
+      await saveDocument(page)
+      const th = await readSlides(fx.slidePageId, 'th')
+      expect(th).toHaveLength(4)
+      expect(await filenameOf(th[3].image)).toMatch(/^list-1-/)
+      expect(th[3].hotspots).toBe(1)
+    })
+
+    test('a language with no slides offers adding and leaves Thai alone', async ({ page }) => {
+      // Review Focus 4
+      await page.goto(`/admin/collections/slide-pages/${fx.slidePageId}?locale=en`)
+      await waitForHydration(page, '.slide-cards')
+      const empty = page.locator('.slide-cards__empty')
+      await expect(empty).toContainText('ยังไม่มีสไลด์ในภาษานี้')
+      await uploadThrough(page, empty.getByRole('button', { name: '+ เพิ่มสไลด์' }), [await jpegFile('en-1.jpg', 111)])
+      await expect(page.locator('.slide-card')).toHaveCount(1)
+      await saveDocument(page)
+      expect(await readSlides(fx.slidePageId, 'en')).toHaveLength(1)
+      expect(await readSlides(fx.slidePageId, 'th')).toHaveLength(3)
+    })
+
+    test('dropping image files on the cards adds them', async ({ page }) => {
+      const jpeg = (await makeImage({ width: 300, height: 400, format: 'jpeg', seed: 121 })).toString('base64')
+      const dataTransfer = await page.evaluateHandle((base64) => {
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+        const transfer = new DataTransfer()
+        transfer.items.add(new File([bytes], 'dropped.jpg', { type: 'image/jpeg' }))
+        return transfer
+      }, jpeg)
+      await page.dispatchEvent('.slide-cards', 'dragenter', { dataTransfer })
+      await page.dispatchEvent('.slide-cards', 'dragover', { dataTransfer })
+      await expect(page.locator('.slide-cards--drop')).toContainText('วางรูปเพื่อเพิ่มสไลด์')
+      await page.dispatchEvent('.slide-cards', 'drop', { dataTransfer })
+      await expect(page.locator('.slide-card')).toHaveCount(4)
+      await expect(page.locator('.slide-cards--drop')).toHaveCount(0)
+      await expect(page.locator('.slide-card').nth(3).locator('.slide-card__filename')).toHaveAttribute('title', /^dropped-/)
     })
   })
 })
