@@ -118,9 +118,25 @@ export async function settle(page: Page): Promise<void> {
   })
 }
 
-/** A full-page PNG without animation. */
+/**
+ * A full-page PNG without animation. The viewport is first grown to the whole page, so the shot fits it and Chromium
+ * does not capture beyond the viewport: that capture can show the page a 1 x 1 viewport for a moment, and the app's
+ * Embla carousels then re-measure 1-px slides and stay there (their resize observer restarts on the paused clock).
+ */
 export async function shoot(page: Page): Promise<Buffer> {
-  return page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' })
+  const viewport = page.viewportSize()
+  if (!viewport) throw new Error('shoot() needs a viewport size')
+  // The height Playwright itself uses for a full-page shot.
+  const height = await page.evaluate(() => {
+    const { body, documentElement: html } = document
+    return Math.max(body.scrollHeight, html.scrollHeight, body.offsetHeight, html.offsetHeight, body.clientHeight, html.clientHeight)
+  })
+  await page.setViewportSize({ width: viewport.width, height: Math.max(viewport.height, height) })
+  try {
+    return await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' })
+  } finally {
+    await page.setViewportSize(viewport)
+  }
 }
 
 /** Shoots both pages, compares them, writes the difference image and adds the pair to summary.json. */
