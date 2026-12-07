@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { localeHref } from '@/lib/admin/localeHref'
 import { checkUploadFile, mediaBatchUrl, parsePosition, slideSummary } from '@/lib/admin/slideCards'
+import { starPoints } from '@/lib/admin/star'
 
 describe('localeHref', () => {
   it('sets the locale on an empty query', () => expect(localeHref('', 'en')).toBe('?locale=en'))
@@ -36,4 +37,25 @@ describe('checkUploadFile', () => {
   it('refuses a gif', () => expect(checkUploadFile({ name: 'a.gif', type: 'image/gif', size: 10 })).toBe('a.gif: ใช้ได้เฉพาะไฟล์ JPG, PNG หรือ WebP'))
   it('refuses a file over 20MB', () =>
     expect(checkUploadFile({ name: 'b.jpg', type: 'image/jpeg', size: 20 * 1024 * 1024 + 1 })).toBe('b.jpg: ไฟล์ใหญ่เกิน 20MB'))
+})
+
+describe('starPoints', () => {
+  const points = (polygon: string) => polygon.split(' ').map((point) => point.split(',').map(Number))
+  const distance = ([x, y]: number[], [cx, cy]: number[]) => Math.hypot(x - cx, y - cy)
+
+  it('gives the large star of the Chinese flag: radius 3 at (5, 5), pointing up', () => {
+    const star = points(starPoints(5, 5, 3, -Math.PI / 2))
+    expect(star).toHaveLength(10)
+    expect(star[0]).toEqual([5, 2])
+    star.filter((_, k) => k % 2 === 0).forEach((tip) => expect(distance(tip, [5, 5])).toBeCloseTo(3, 2))
+    // A regular five-pointed star: the inner corners lie at cos 72° / cos 36° of the outer radius.
+    star.filter((_, k) => k % 2 === 1).forEach((corner) => expect(distance(corner, [5, 5])).toBeCloseTo(3 * 0.381966, 2))
+  })
+
+  it('points a small star at the large star', () => {
+    const [tip] = points(starPoints(10, 2, 1, Math.atan2(5 - 2, 5 - 10)))
+    // The tip lies on the line from the small star's centre to (5, 5), one unit from the centre.
+    expect(distance(tip, [10, 2])).toBeCloseTo(1, 2)
+    expect(distance(tip, [5, 5])).toBeCloseTo(Math.hypot(5, 3) - 1, 2)
+  })
 })

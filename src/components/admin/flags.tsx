@@ -1,5 +1,7 @@
 import React, { useId } from 'react'
 
+import { starPoints } from '@/lib/admin/star'
+
 type FlagProps = { className?: string }
 
 const common = { 'aria-hidden': true, focusable: false, height: 20, viewBox: '0 0 30 20', width: 30 } as const
@@ -37,15 +39,25 @@ export function FlagGB({ className }: FlagProps): React.JSX.Element {
   )
 }
 
+// The official construction on the flag's 30x20 grid: the large star (radius 3) at (5, 5) points up; each small star
+// (radius 1) points at the large star's centre.
+const CN_STARS = [
+  starPoints(5, 5, 3, -Math.PI / 2),
+  ...[
+    [10, 2],
+    [12, 4],
+    [12, 7],
+    [10, 9],
+  ].map(([x, y]) => starPoints(x, y, 1, Math.atan2(5 - y, 5 - x))),
+]
+
 export function FlagCN({ className }: FlagProps): React.JSX.Element {
   return (
     <svg {...common} className={className}>
       <rect fill="#de2910" height="20" width="30" />
-      <polygon fill="#ffde00" points="5,2.2 6.2,5.6 9.8,5.7 6.9,7.8 7.9,11.2 5,9.2 2.1,11.2 3.1,7.8 0.2,5.7 3.8,5.6" />
-      <polygon fill="#ffde00" points="10,1 10.5,2.4 12,2.4 10.8,3.3 11.2,4.7 10,3.9 8.8,4.7 9.2,3.3 8,2.4 9.5,2.4" />
-      <polygon fill="#ffde00" points="12,4 12.5,5.4 14,5.4 12.8,6.3 13.2,7.7 12,6.9 10.8,7.7 11.2,6.3 10,5.4 11.5,5.4" />
-      <polygon fill="#ffde00" points="12,8 12.5,9.4 14,9.4 12.8,10.3 13.2,11.7 12,10.9 10.8,11.7 11.2,10.3 10,9.4 11.5,9.4" />
-      <polygon fill="#ffde00" points="10,10.5 10.5,11.9 12,11.9 10.8,12.8 11.2,14.2 10,13.4 8.8,14.2 9.2,12.8 8,11.9 9.5,11.9" />
+      {CN_STARS.map((points) => (
+        <polygon fill="#ffde00" key={points} points={points} />
+      ))}
     </svg>
   )
 }
