@@ -44,6 +44,8 @@ export const SlidePages: CollectionConfig = {
       type: 'array',
       localized: true,
       label: 'สไลด์',
+      // The list view's add button reads "เพิ่ม สไลด์" (Payload takes the singular label, else the field name).
+      labels: { singular: 'สไลด์', plural: 'สไลด์' },
       admin: {
         initCollapsed: true,
         components: {

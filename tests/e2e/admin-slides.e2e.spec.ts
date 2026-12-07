@@ -144,6 +144,7 @@ test.describe('Slide cards', () => {
     await page.getByRole('button', { name: 'แบบรายการ (ละเอียด)' }).click()
     await expect(page.locator('.slide-card')).toHaveCount(0)
     await expect(page.locator('span').getByText(fx.media[0].filename!, { exact: true })).toBeVisible()
+    await expect(page.locator('#field-slides > .array-field__add-row')).toHaveText('เพิ่ม สไลด์')
     await page.getByRole('button', { name: 'แบบการ์ด' }).click()
     await expect(page.locator('.slide-card')).toHaveCount(3)
   })
