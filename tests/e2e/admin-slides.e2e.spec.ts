@@ -491,6 +491,25 @@ test.describe('Slide cards', () => {
 
   test.describe('the flag bar', () => {
     const flag = (page: Page, code: 'th' | 'en' | 'cn') => page.locator(`.locale-flags__item[data-locale="${code}"]`)
+    const leaveDialog = (page: Page) => page.getByText('ออกโดยไม่บันทึก')
+
+    test('the flag of the language being edited does nothing', async ({ page }) => {
+      // Opened without ?locale=, as from the menu or the dashboard.
+      const url = page.url()
+      expect(url).not.toContain('locale=')
+      const second = page.getByRole('switch', { name: 'แสดงสไลด์ 2', exact: true })
+      await second.click()
+      await expect(page.locator('#action-save')).toBeEnabled()
+      await flag(page, 'th').click()
+      await expect(leaveDialog(page)).toHaveCount(0)
+      // Nothing covers the cards and nothing reloaded the page: the change is still there and the cards still respond.
+      await page.getByRole('switch', { name: 'แสดงสไลด์ 1', exact: true }).click()
+      await expect(page.getByRole('switch', { name: 'แสดงสไลด์ 1', exact: true })).toHaveAttribute('aria-checked', 'false')
+      await expect(second).toHaveAttribute('aria-checked', 'true')
+      await expect(page.locator('.slide-cards__summary')).toHaveText('3 สไลด์ · ซ่อน 1 · กำลังแก้ภาษาไทย')
+      await expect(leaveDialog(page)).toHaveCount(0)
+      expect(page.url()).toBe(url)
+    })
 
     test('while a language loads the bar shows it and the cards cannot change', async ({ page }) => {
       // Hold the English page, so the switch stays in flight until the checks are done.

@@ -33,11 +33,14 @@ export function LocaleFlags(): React.JSX.Element | null {
     >
       {locales.map((item) => {
         const Flag = FLAGS[item.code]
-        const href = localeHref(search, item.code)
+        const current = item.code === locale.code
+        // The language being edited links to the page itself (`?locale=` may be absent from its URL): Payload's guard
+        // does not count that as leaving, so clicking it does nothing, even with unsaved changes.
+        const href = current ? '' : localeHref(search, item.code)
         const label = typeof item.label === 'string' ? item.label : item.code
         return (
           <a
-            aria-current={item.code === locale.code ? 'true' : undefined}
+            aria-current={current ? 'true' : undefined}
             className="locale-flags__item"
             data-locale={item.code}
             href={href}
@@ -45,7 +48,7 @@ export function LocaleFlags(): React.JSX.Element | null {
             onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
               event.preventDefault()
-              if (item.code === locale.code) return
+              if (current) return
               startRouteTransition(() => router.push(href))
             }}
           >
