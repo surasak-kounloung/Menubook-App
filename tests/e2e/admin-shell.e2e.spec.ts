@@ -16,6 +16,22 @@ test.describe('Back office shell', () => {
     expect((await logo.boundingBox())!.width).toBeLessThanOrEqual(136)
     const bg = await page.locator('.template-minimal').evaluate((el) => getComputedStyle(el).backgroundColor)
     expect(bg).toBe('rgb(31, 63, 107)')
+
+    // The logo sits on the blue page above the white card, never inside a white box.
+    const card = page.locator('.template-minimal form.login__form')
+    await expect(card).toBeVisible()
+    expect(await card.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)')
+    const logoBox = (await logo.boundingBox())!
+    const cardBox = (await card.boundingBox())!
+    expect(logoBox.y + logoBox.height).toBeLessThanOrEqual(cardBox.y)
+    const whiteAncestors = await logo.evaluate((el) => {
+      const found: string[] = []
+      for (let node = el.parentElement; node && !node.classList.contains('template-minimal'); node = node.parentElement) {
+        if (getComputedStyle(node).backgroundColor === 'rgb(255, 255, 255)') found.push(node.className)
+      }
+      return found
+    })
+    expect(whiteAncestors).toEqual([])
   })
 
   test('admin uses Kanit, the light theme and the nav brand', async ({ page }) => {
