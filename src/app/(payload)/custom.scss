@@ -74,7 +74,8 @@ body {
     text-decoration: none;
   }
 
-  .nav__link.active {
+  // Payload marks the open collection with an indicator element inside its item, not with an `active` class.
+  .nav__link:has(.nav__link-indicator) {
     background: rgba(91, 173, 255, 0.28);
     font-weight: 500;
   }
@@ -82,6 +83,12 @@ body {
   .nav__link-indicator {
     display: none;
   }
+}
+
+/* Header icon (graphics.Icon): the logo in its navy box is wider and taller than Payload's 18px home link. */
+.step-nav__home {
+  height: auto;
+  width: auto;
 }
 
 .mb-nav-brand {

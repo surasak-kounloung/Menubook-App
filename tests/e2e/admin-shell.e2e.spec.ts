@@ -74,6 +74,23 @@ test.describe('Back office shell', () => {
     expect(navBg).toBe('rgb(31, 63, 107)')
   })
 
+  test('the header icon shows the whole logo, and the open menu item is lighter blue', async ({ page }) => {
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
+    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+
+    // graphics.Icon: the 68x56 logo shown 28px high in its navy box, not squeezed into Payload's 18px home link.
+    const icon = page.locator('.step-nav__home img[src="/assets/images/logo-vsq.png"]')
+    await expect(icon).toBeVisible()
+    const box = (await icon.boundingBox())!
+    expect(box.height).toBe(28)
+    expect(box.width).toBeCloseTo((28 * 68) / 56, 0)
+
+    // Payload marks the open collection with an indicator element inside its menu item, not with an `active` class.
+    const background = (id: string) => page.locator(id).evaluate((el) => getComputedStyle(el).backgroundColor)
+    expect(await background('#nav-slide-pages')).toBe('rgba(91, 173, 255, 0.28)')
+    expect(await background('#nav-books')).toBe('rgba(0, 0, 0, 0)')
+  })
+
   test('the flag bar replaces the language menu on every admin page', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
     for (const url of ['/admin', '/admin/collections/reviews', `/admin/collections/slide-pages/${fixtures.slidePageId}`]) {
