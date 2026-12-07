@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import React from 'react'
 
 const LOGO_SRC = '/assets/admin/logo-vsq.png'
@@ -32,10 +33,10 @@ export function AdminIcon(): React.JSX.Element {
 /** Brand block at the top of the navigation. */
 export function NavBrand(): React.JSX.Element {
   return (
-    <a className="mb-nav-brand" href="/admin">
+    <Link className="mb-nav-brand" href="/admin">
       {/* eslint-disable-next-line @next/next/no-img-element -- a static admin logo, not a public page image */}
       <img alt={LOGO_ALT} src={LOGO_SRC} style={{ display: 'block', height: 28, width: 'auto' }} />
       <span>Menubook</span>
-    </a>
+    </Link>
   )
 }
