@@ -304,6 +304,20 @@ body {
   }
 }
 
+/* Dashboard: Payload's collection cards look like the slide-page cards above them */
+.collections__card-list .card {
+  background: #fff;
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgba(31, 63, 107, 0.12);
+
+  &.card--has-onclick:hover {
+    background: #fff;
+    border: none;
+    box-shadow: 0 2px 10px rgba(31, 63, 107, 0.25);
+  }
+}
+
 /* Slide cards: the `slides` field of a slide page */
 .slide-cards {
   margin-bottom: var(--spacing-field, 24px);
