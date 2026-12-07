@@ -29,7 +29,8 @@ export function parseCreateAdminArgs(argv: string[]): CreateAdminArgs {
   for (const flag of FLAGS) {
     if (!values.has(flag)) throw new CreateAdminError(`${USAGE} (ขาด ${flag})`)
   }
-  return { email: values.get('--email')!, name: values.get('--name')! }
+  // Payload stores the e-mail trimmed and lowercased, so the duplicate check has to compare it the same way.
+  return { email: values.get('--email')!.trim().toLowerCase(), name: values.get('--name')! }
 }
 
 /** Creates an administrator whether or not other users exist; the password is checked first, then the e-mail. */
@@ -39,11 +40,12 @@ export async function createAdmin(payload: Payload, args: CreateAdminArgs, passw
       `ตั้งรหัสผ่านในตัวแปร ADMIN_PASSWORD ให้ยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษรก่อนรันคำสั่งนี้ (ตัวอย่างบน Linux: read -rs ADMIN_PASSWORD && export ADMIN_PASSWORD)`,
     )
   }
-  const { totalDocs } = await payload.count({ collection: 'users', where: { email: { equals: args.email } }, overrideAccess: true })
-  if (totalDocs > 0) throw new CreateAdminError(`มีผู้ใช้อีเมล ${args.email} อยู่แล้ว`)
+  const email = args.email.trim().toLowerCase()
+  const { totalDocs } = await payload.count({ collection: 'users', where: { email: { equals: email } }, overrideAccess: true })
+  if (totalDocs > 0) throw new CreateAdminError(`มีผู้ใช้อีเมล ${email} อยู่แล้ว`)
   return payload.create({
     collection: 'users',
-    data: { email: args.email, name: args.name, password, role: 'admin' },
+    data: { email, name: args.name, password, role: 'admin' },
     overrideAccess: true,
   })
 }

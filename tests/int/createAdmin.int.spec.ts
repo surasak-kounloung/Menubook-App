@@ -39,6 +39,12 @@ describe('createAdmin', () => {
     await expect(createAdmin(payload, { email: 'boss@clinic.test', name: 'อีกคน' }, PASSWORD)).rejects.toThrow('มีผู้ใช้อีเมล boss@clinic.test อยู่แล้ว')
   })
 
+  it('compares e-mails without case, as Payload stores them lowercased', async () => {
+    await createAdmin(payload, { email: 'boss@example.com', name: 'ผู้ดูแล' }, PASSWORD)
+    await expect(createAdmin(payload, { email: 'Boss@Example.com', name: 'อีกคน' }, PASSWORD)).rejects.toThrow('มีผู้ใช้อีเมล boss@example.com อยู่แล้ว')
+    expect(parseCreateAdminArgs(['--email', ' Boss@Example.com ', '--name', 'x']).email).toBe('boss@example.com')
+  })
+
   it.each([[undefined], ['short-pass']])('refuses a missing or short password (%s)', async (password) => {
     await expect(createAdmin(payload, { email: 'boss@clinic.test', name: 'ผู้ดูแล' }, password)).rejects.toThrow(/ADMIN_PASSWORD.*12/)
   })
