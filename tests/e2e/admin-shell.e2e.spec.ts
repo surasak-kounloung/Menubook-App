@@ -106,4 +106,14 @@ test.describe('Back office shell', () => {
     await page.getByRole('button', { name: 'ออกจากหน้านี้' }).click()
     await expect(page).toHaveURL(/[?&]locale=cn/)
   })
+
+  test('the dashboard opens with the slide pages', async ({ page }) => {
+    await loginAs(page, fixtures.editorEmail, fixtures.password)
+    const card = page.locator('.slide-overview__card').first()
+    await expect(page.locator('.slide-overview').getByRole('heading', { name: 'หน้าสไลด์' })).toBeVisible()
+    await expect(card).toContainText('promotion (main)')
+    await expect(card).toContainText('ไทย 2')
+    await card.click()
+    await expect(page).toHaveURL(new RegExp(`/admin/collections/slide-pages/${fixtures.slidePageId}`))
+  })
 })

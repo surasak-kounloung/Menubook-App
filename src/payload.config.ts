@@ -34,6 +34,7 @@ export default buildConfig({
         Logo: '/components/admin/graphics#AdminLogo',
         Icon: '/components/admin/graphics#AdminIcon',
       },
+      beforeDashboard: ['/components/admin/SlidePagesOverview#SlidePagesOverview'],
       beforeNavLinks: ['/components/admin/graphics#NavBrand'],
     },
     importMap: {
