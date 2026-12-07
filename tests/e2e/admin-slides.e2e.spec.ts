@@ -36,6 +36,47 @@ test.describe('Slide cards', () => {
     expect((await readSlides(fx.slidePageId, 'th')).map((s) => s.visible)).toEqual([true, true, true])
   })
 
+  test('the switch has a fixed name and carries its state only in aria-checked', async ({ page }) => {
+    const second = page.getByRole('switch', { name: 'แสดงสไลด์ 2', exact: true })
+    await expect(second).toHaveAttribute('aria-checked', 'false')
+    await second.click()
+    await expect(second).toHaveAttribute('aria-checked', 'true')
+  })
+
+  test('the grid shows four cards a row at 1280px with the nav open', async ({ page }) => {
+    fx = await seedSlideCardFixtures({ slideCount: 5 })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    // The re-seed deleted the user of the beforeEach login.
+    await loginAs(page, fx.adminEmail, fx.password)
+    await openSlidePage(page, fx.slidePageId)
+    // Payload closes its nav by default below its large breakpoint; open it with its own toggler.
+    const navOpen = page.locator('.template-default--nav-open')
+    if ((await navOpen.count()) === 0) await page.locator('button.nav-toggler').first().click()
+    await expect(navOpen).toHaveCount(1)
+    await expect(page.locator('.slide-card')).toHaveCount(5)
+
+    // Payload animates the content to its narrower width: count only once the grid has made room for the nav
+    // and stopped changing size.
+    const navWidth = (await page.locator('.nav').boundingBox())!.width
+    let previous = -1
+    await expect
+      .poll(
+        async () => {
+          const width = (await page.locator('.slide-cards__grid').boundingBox())!.width
+          const settled = width === previous && width <= 1280 - navWidth
+          previous = width
+          return settled
+        },
+        { intervals: [200] },
+      )
+      .toBe(true)
+    const firstRow = await page.locator('.slide-card').evaluateAll((cards) => {
+      const tops = cards.map((card) => Math.round(card.getBoundingClientRect().top))
+      return tops.filter((top) => top === tops[0]).length
+    })
+    expect(firstRow).toBe(4)
+  })
+
   test("the list view is Payload's array with the old row labels, and switching back keeps the cards", async ({ page }) => {
     await page.getByRole('button', { name: 'แบบรายการ (ละเอียด)' }).click()
     await expect(page.locator('.slide-card')).toHaveCount(0)

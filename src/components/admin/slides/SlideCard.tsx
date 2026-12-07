@@ -71,8 +71,10 @@ export function SlideCard({ path, index, row, mediaById, hasError, readOnly = fa
         {filename}
       </span>
       <div className="slide-card__actions">
+        {/* A fixed name; the state is only in aria-checked (the visible text alone would read "ซ่อน, off"). */}
         <button
           aria-checked={visible}
+          aria-label={`แสดงสไลด์ ${number}`}
           className="slide-card__switch"
           disabled={readOnly}
           onClick={toggleVisible}

@@ -362,10 +362,12 @@ body {
     }
   }
 
+  // At most 4 columns, each at least 200px wide (4 at 1280px with the nav open, then 3 / 2 / 1 as it narrows).
   &__grid {
+    --slide-cards-gap: 16px;
     display: grid;
-    gap: 16px;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: var(--slide-cards-gap);
+    grid-template-columns: repeat(auto-fill, minmax(max(200px, calc((100% - 3 * var(--slide-cards-gap)) / 4)), 1fr));
   }
 
   &__empty {
