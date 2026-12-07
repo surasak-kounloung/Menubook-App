@@ -65,9 +65,55 @@ test.describe('Back office shell', () => {
     expect((r + g + b) / 3).toBeLessThan(100)
   })
 
-  test('admin uses Kanit, the light theme and the nav brand', async ({ page }) => {
+  // Every element that shows text, in the font stack it renders with. Anything not led by Noto Sans Thai is listed.
+  const textNotInNotoSansThai = (page: import('@playwright/test').Page) =>
+    page.evaluate(() => {
+      const offenders = new Set<string>()
+      for (const el of Array.from(document.body.querySelectorAll<HTMLElement>('*'))) {
+        if (!el.getClientRects().length) continue
+        const ownText = Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())
+        const isField = el.matches('input:not([type=hidden]), textarea, select, button')
+        if (!ownText && !isField) continue
+        const family = getComputedStyle(el).fontFamily
+        if (!/^"?Noto Sans Thai"?,/.test(family)) offenders.add(`${el.tagName.toLowerCase()}.${el.className}: ${family}`)
+      }
+      return [...offenders]
+    })
+
+  test('the whole back office uses Noto Sans Thai, served from this site', async ({ page }) => {
+    const fontRequests: string[] = []
+    page.on('request', (req) => {
+      if (req.resourceType() === 'font') fontRequests.push(req.url())
+    })
+
+    await page.goto('/admin/login')
+    await expect(page.locator('form.login__form')).toBeVisible()
+    expect(await textNotInNotoSansThai(page)).toEqual([])
+
     await loginAs(page, fixtures.adminEmail, fixtures.password)
-    expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain('Kanit')
+    expect(await textNotInNotoSansThai(page)).toEqual([])
+
+    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await waitForHydration(page, '.slide-card__switch')
+    expect(await textNotInNotoSansThai(page)).toEqual([])
+
+    // The Thai and Latin faces really load, at the weights the admin uses (no faked bold).
+    const loaded = await page.evaluate(async () => {
+      const faces = await Promise.all([
+        document.fonts.load('400 16px "Noto Sans Thai"', 'ภาษาไทย'),
+        document.fonts.load('700 16px "Noto Sans Thai"', 'Menubook'),
+      ])
+      return faces.map((list) => list.map((f) => `${f.family.replace(/"/g, '')}|${f.weight}|${f.status}`))
+    })
+    expect(loaded).toEqual([['Noto Sans Thai|100 900|loaded'], ['Noto Sans Thai|100 900|loaded']])
+    // No font comes from Google or any other site. (`next dev` adds its own overlay font, also from this site.)
+    const origin = new URL(page.url()).origin
+    expect(fontRequests.filter((url) => new URL(url).origin !== origin)).toEqual([])
+    expect(fontRequests.some((url) => new URL(url).pathname.startsWith('/assets/fonts/noto-sans-thai/'))).toBe(true)
+  })
+
+  test('admin uses the light theme and the nav brand', async ({ page }) => {
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     await expect(page.locator('nav.nav__wrap').getByRole('link', { name: /Menubook/ })).toHaveAttribute('href', '/admin')
     const navBg = await page.locator('.nav').evaluate((el) => getComputedStyle(el).backgroundColor)

@@ -9,7 +9,15 @@ import { stylesheetsFor, viewportFor, type StyleKind } from '@/public/head'
 const PUBLIC = path.resolve('public')
 const LEGACY = path.resolve('..')
 const hasLegacy = existsSync(path.join(LEGACY, 'assets', 'css', 'main.css'))
-const NEW_FILES = ['css/app.css', 'css/carousel.css']
+const NEW_FILES = [
+  'css/app.css',
+  'css/carousel.css',
+  // The back office font (src/app/(payload)/custom.scss), not part of the legacy site.
+  'fonts/noto-sans-thai/OFL.txt',
+  'fonts/noto-sans-thai/noto-sans-thai-latin-ext-wght-normal.woff2',
+  'fonts/noto-sans-thai/noto-sans-thai-latin-wght-normal.woff2',
+  'fonts/noto-sans-thai/noto-sans-thai-thai-wght-normal.woff2',
+]
 
 async function listFiles(dir: string, prefix = ''): Promise<string[]> {
   const out: string[] = []
