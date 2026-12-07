@@ -1,8 +1,14 @@
 import { SlideRowLabel as SlideRowLabel_a756b2038bcf0f8f52a518db15ec64c7 } from '../../../components/admin/SlideRowLabel'
+import { AdminIcon as AdminIcon_626e24b987f1ce07afe3d44061a1a2bf } from '../../../components/admin/graphics'
+import { AdminLogo as AdminLogo_626e24b987f1ce07afe3d44061a1a2bf } from '../../../components/admin/graphics'
+import { NavBrand as NavBrand_626e24b987f1ce07afe3d44061a1a2bf } from '../../../components/admin/graphics'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
   "/components/admin/SlideRowLabel#SlideRowLabel": SlideRowLabel_a756b2038bcf0f8f52a518db15ec64c7,
+  "/components/admin/graphics#AdminIcon": AdminIcon_626e24b987f1ce07afe3d44061a1a2bf,
+  "/components/admin/graphics#AdminLogo": AdminLogo_626e24b987f1ce07afe3d44061a1a2bf,
+  "/components/admin/graphics#NavBrand": NavBrand_626e24b987f1ce07afe3d44061a1a2bf,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

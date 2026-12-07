@@ -1,0 +1,141 @@
+/* V Square Clinic back office theme. Unlayered, so it wins over Payload's `payload-default` layer. */
+
+@font-face {
+  font-family: 'Kanit';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('/assets/fonts/kanit/kanit-light-webfont.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Kanit';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/kanit/kanit-regular-webfont.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Kanit';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/assets/fonts/kanit/kanit-medium-webfont.woff2') format('woff2');
+}
+
+:root {
+  --mb-navy: #1f3f6b;
+  --mb-blue: #5badff;
+  --mb-primary: #2f6fd0;
+  --mb-green: #2fb36a;
+}
+
+html,
+body {
+  --font-body: 'Kanit', sans-serif;
+  font-family: 'Kanit', sans-serif;
+}
+
+/* Navigation: navy with light text */
+.nav {
+  background: var(--mb-navy);
+  color: #fff;
+  border-right: none;
+
+  .nav__label,
+  .nav-group__toggle,
+  .nav-group__toggle:hover,
+  .nav__link,
+  .nav__link:hover {
+    color: #fff;
+  }
+
+  .nav__label {
+    opacity: 0.7;
+  }
+
+  .nav-group__indicator svg .stroke,
+  .nav__log-out svg .stroke,
+  .nav__log-out svg path,
+  .nav__controls svg .stroke {
+    stroke: #fff;
+  }
+
+  .nav__link {
+    border-radius: 8px;
+    padding: 6px 12px;
+    margin-inline-start: -12px;
+    text-decoration: none;
+  }
+
+  .nav__link:hover {
+    background: rgba(255, 255, 255, 0.08);
+    text-decoration: none;
+  }
+
+  .nav__link.active {
+    background: rgba(91, 173, 255, 0.28);
+    font-weight: 500;
+  }
+
+  .nav__link-indicator {
+    display: none;
+  }
+}
+
+.mb-nav-brand {
+  align-items: center;
+  color: #fff;
+  display: flex;
+  font-size: 20px;
+  font-weight: 500;
+  gap: 10px;
+  margin-bottom: 20px;
+  text-decoration: none;
+}
+
+/* Login: dark-blue page, white rounded card */
+.template-minimal {
+  background-color: var(--mb-navy);
+
+  .template-minimal__wrap {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    color: #1b2433;
+    padding: 32px 28px;
+  }
+
+  .login__brand {
+    background: var(--mb-navy);
+    border-radius: 12px;
+    margin-bottom: 24px;
+    padding: 16px;
+    display: flex;
+    justify-content: center;
+  }
+}
+
+/* Softer shapes */
+.btn {
+  border-radius: 8px;
+}
+
+.btn--style-primary {
+  --bg-color: var(--mb-primary);
+  --hover-bg: #2559a8;
+}
+
+.field-type input:not([type='checkbox']):not([type='radio']),
+.field-type textarea,
+.react-select .rs__control {
+  border-radius: 8px;
+}
+
+.card,
+.collapsible,
+.popup__content {
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgba(31, 63, 107, 0.12);
+}

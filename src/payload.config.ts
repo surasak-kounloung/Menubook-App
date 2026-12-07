@@ -27,6 +27,14 @@ const databaseUrl = process.env.DATABASE_URL || ''
 export default buildConfig({
   admin: {
     user: Users.slug,
+    theme: 'light',
+    components: {
+      graphics: {
+        Logo: '/components/admin/graphics#AdminLogo',
+        Icon: '/components/admin/graphics#AdminIcon',
+      },
+      beforeNavLinks: ['/components/admin/graphics#NavBrand'],
+    },
     importMap: {
       baseDir: path.resolve(dirname),
     },
