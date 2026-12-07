@@ -95,30 +95,41 @@ body {
   text-decoration: none;
 }
 
-/* Login: dark-blue page, logo on the blue above a white rounded card */
+/* Minimal-template pages (login, forgot/reset password, logout, ...): navy page, white rounded card */
 .template-minimal {
   background-color: var(--mb-navy);
 
   .template-minimal__wrap {
-    align-items: center;
-    background: transparent;
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-  }
-
-  .login__brand {
-    display: flex;
-    justify-content: center;
-  }
-
-  form.login__form {
     background: #fff;
     border-radius: 16px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
     color: #1b2433;
     padding: 32px 28px;
-    width: 100%;
+  }
+
+  /* Login only: the logo sits on the navy page above a white form card */
+  .template-minimal__wrap:has(> .login__brand) {
+    align-items: center;
+    background: transparent;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 0;
+
+    .login__brand {
+      display: flex;
+      justify-content: center;
+    }
+
+    form.login__form {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+      color: #1b2433;
+      padding: 32px 28px;
+      width: 100%;
+    }
   }
 }
 

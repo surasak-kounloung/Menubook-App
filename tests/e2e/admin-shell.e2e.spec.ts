@@ -34,6 +34,16 @@ test.describe('Back office shell', () => {
     expect(whiteAncestors).toEqual([])
   })
 
+  test('other minimal-template pages keep a white card with dark text', async ({ page }) => {
+    await page.goto('/admin/forgot')
+    const heading = page.locator('.template-minimal h1').first()
+    await expect(heading).toBeVisible()
+    const wrap = page.locator('.template-minimal__wrap')
+    expect(await wrap.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)')
+    const [r, g, b] = (await heading.evaluate((el) => getComputedStyle(el).color)).match(/\d+/g)!.map(Number)
+    expect((r + g + b) / 3).toBeLessThan(100)
+  })
+
   test('admin uses Kanit, the light theme and the nav brand', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
     expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain('Kanit')
