@@ -1,3 +1,5 @@
+import { existsSync, statSync } from 'node:fs'
+
 import { parse } from 'node-html-parser'
 
 import { classifyLegacyPath, findBookDirs, findLegacyPages } from '../migration/legacy/paths'
@@ -28,7 +30,17 @@ export function parseCheckSiteArgs(argv: string[]): { baseUrl: string; legacyRoo
     }
     return found
   }
-  return { baseUrl: value('--base'), legacyRoot: value('--legacy') }
+  const baseUrl = value('--base')
+  const legacyRoot = value('--legacy')
+  try {
+    new URL(baseUrl)
+  } catch {
+    throw new Error(`--base ต้องเป็นที่อยู่เต็มของ App เช่น http://127.0.0.1:3000 แต่ได้ "${baseUrl}"`)
+  }
+  if (!existsSync(legacyRoot) || !statSync(legacyRoot).isDirectory()) {
+    throw new Error(`ไม่พบโฟลเดอร์เว็บเดิมที่ระบุใน --legacy: ${legacyRoot}`)
+  }
+  return { baseUrl, legacyRoot }
 }
 
 /** Runs `task` over `items` with at most `limit` in flight. */
@@ -56,6 +68,31 @@ function imageSources(html: string): string[] {
   return sources
 }
 
+/**
+ * Image URLs written in the page text, mostly inside the inlined React Server Components payload
+ * (`self.__next_f.push([1,"...\"url\":\"/media/x.jpg\"..."])`), where slides, thumbnails and review popups
+ * carry theirs. A `/media/` path counts only where a path starts (after a quote, `(`, `=`, space ...), so
+ * `/_next/static/media/...` is not one. Absolute URLs count only when they end in an image extension. A match stops at
+ * a quote, `\`, whitespace, `<`, `>` or an unmatched `)`; parentheses inside a file name (`a-(1).webp`) belong to it.
+ * An absolute URL whose path starts with `/media/` is the app's own media written with the public domain
+ * (`og:image` and `twitter:image` use the site URL of the back office), so its path is opened on the checked app.
+ */
+const TEXT_MEDIA_PATH = /(?<=["'(=\s,[>])\/media\/(?:[^"\\'\s<>()]|\([^"\\'\s<>()]*\))+/g
+const TEXT_IMAGE_URL = /https?:\/\/(?:[^"\\'\s<>()]|\([^"\\'\s<>()]*\))+?\.(?:jpe?g|png|gif|webp|avif|svg)(?:\?[^"\\'\s<>)]*)?(?=["\\'\s<>)]|$)/gi
+
+function textImageSources(html: string): string[] {
+  const unescape = (match: string): string => match.replaceAll('&amp;', '&').replaceAll('\\u0026', '&')
+  const ownMedia = (source: string): string => {
+    try {
+      const url = new URL(source)
+      return url.pathname.startsWith('/media/') ? url.pathname + url.search : source
+    } catch {
+      return source
+    }
+  }
+  return [...html.matchAll(TEXT_MEDIA_PATH), ...html.matchAll(TEXT_IMAGE_URL)].map((match) => ownMedia(unescape(match[0])))
+}
+
 function answered(response: Response): string {
   const location = response.headers.get('location')
   const redirect = response.status >= 300 && response.status < 400 && location ? ` ไปที่ ${location}` : ''
@@ -76,11 +113,16 @@ export async function checkSite(opts: {
   const imagePaths = new Set<string>()
 
   const pages = legacyUrlPaths(opts.legacyRoot)
+  if (pages.length === 0) {
+    problems.push({ url: opts.legacyRoot, problem: 'ไม่พบหน้าเว็บ (index.html) ในโฟลเดอร์นี้ ตรวจ --legacy ว่าชี้ถูกโฟลเดอร์' })
+  }
   await inPool(pages, limit, async (pagePath) => {
     const pageUrl = new URL(pagePath, base)
     let response: Response
+    let html: string
     try {
       response = await get(pagePath)
+      html = await response.text()
     } catch (error) {
       problems.push({ url: pagePath, problem: `เรียกไม่ได้ (${error instanceof Error ? error.message : String(error)})` })
       return
@@ -92,7 +134,7 @@ export async function checkSite(opts: {
     if (!(response.headers.get('cache-control') ?? '').toLowerCase().includes('no-cache')) {
       problems.push({ url: pagePath, problem: `Cache-Control ต้องมี no-cache แต่ได้ "${response.headers.get('cache-control') ?? ''}"` })
     }
-    for (const src of new Set(imageSources(await response.text()))) {
+    for (const src of new Set([...imageSources(html), ...textImageSources(html)])) {
       let target: URL
       try {
         target = new URL(src, pageUrl)
