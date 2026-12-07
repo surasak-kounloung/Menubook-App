@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { localeHref } from '@/lib/admin/localeHref'
-import { mediaBatchUrl, slideSummary } from '@/lib/admin/slideCards'
+import { mediaBatchUrl, parsePosition, slideSummary } from '@/lib/admin/slideCards'
 
 describe('localeHref', () => {
   it('sets the locale on an empty query', () => expect(localeHref('', 'en')).toBe('?locale=en'))
@@ -24,4 +24,9 @@ describe('mediaBatchUrl', () => {
   it('returns null for no ids', () => expect(mediaBatchUrl([])).toBeNull())
   it('dedupes and keeps order', () =>
     expect(mediaBatchUrl([3, 1, 3, '7'])).toBe('/api/media?depth=0&pagination=false&where[id][in]=3,1,7'))
+})
+
+describe('parsePosition', () => {
+  it.each([['1', 3, 0], [' 3 ', 3, 2]])('accepts %s of %i', (input, n, index) => expect(parsePosition(input, n)).toEqual({ index }))
+  it.each(['0', '4', '1.5', '', 'abc', '-1'])('refuses %s', (input) => expect(parsePosition(input, 3)).toEqual({ error: 'ใส่ตัวเลข 1–3' }))
 })

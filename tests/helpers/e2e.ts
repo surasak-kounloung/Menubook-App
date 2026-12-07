@@ -101,17 +101,18 @@ export async function seedSlideCardFixtures({ slideCount = 3 }: { slideCount?: n
 
 /**
  * The slides of one language as stored, read like the back office does: without falling back to Thai.
- * `visible` is read as the public page reads it (only `false` hides a slide).
+ * `visible` is read as the public page reads it (only `false` hides a slide); `hotspots` counts the links on the image.
  */
 export async function readSlides(
   id: number | string,
   locale: 'th' | 'en' | 'cn',
-): Promise<{ image: number | string | null; visible: boolean }[]> {
+): Promise<{ image: number | string | null; visible: boolean; hotspots: number }[]> {
   const payload = await getTestPayload()
   const doc = await payload.findByID({ collection: 'slide-pages', id, locale, fallbackLocale: false, depth: 0, overrideAccess: true })
   return (doc.slides ?? []).map((slide) => ({
     image: slide.image == null ? null : typeof slide.image === 'object' ? slide.image.id : slide.image,
     visible: slide.visible !== false,
+    hotspots: slide.hotspots?.length ?? 0,
   }))
 }
 

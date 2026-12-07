@@ -400,6 +400,19 @@ body {
     box-shadow: 0 0 0 2px #d92d20;
   }
 
+  // The whole card drags, except its controls.
+  &--draggable {
+    cursor: grab;
+    user-select: none;
+  }
+
+  &--dragging {
+    box-shadow: 0 10px 28px rgba(31, 63, 107, 0.3);
+    cursor: grabbing;
+    opacity: 0.92;
+    z-index: 1;
+  }
+
   &__media {
     aspect-ratio: 1 / 1;
     background: #e8ecf2;
@@ -560,9 +573,27 @@ body {
     line-height: 1;
     width: 28px;
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled),
+    &[aria-expanded='true'] {
       background: #e8ecf2;
     }
+
+    &:focus-visible {
+      outline: 2px solid var(--mb-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  // Payload's popup is driven by the ⋯ button; its empty trigger box lies over the button so the menu opens below it.
+  &__menu-anchor {
+    display: inline-flex;
+    position: relative;
+  }
+
+  &__menu-popup {
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
   }
 
   &__change:disabled,
@@ -576,5 +607,37 @@ body {
     color: #d92d20;
     font-size: 13px;
     margin: 0;
+  }
+}
+
+/* "ย้ายไปลำดับที่…" dialog, laid out as Payload's confirmation modal */
+.slide-move-modal {
+  &__label {
+    color: #4a5a70;
+    font-size: 14px;
+    margin-top: 8px;
+  }
+
+  &__input {
+    border: 1px solid #c3ccd8;
+    border-radius: 8px;
+    font: inherit;
+    padding: 8px 12px;
+    width: 160px;
+
+    &:focus-visible {
+      border-color: var(--mb-primary);
+      outline: 2px solid var(--mb-primary);
+      outline-offset: 0;
+    }
+
+    &[aria-invalid='true'] {
+      border-color: #d92d20;
+    }
+  }
+
+  &__error {
+    color: #d92d20;
+    font-size: 14px;
   }
 }
