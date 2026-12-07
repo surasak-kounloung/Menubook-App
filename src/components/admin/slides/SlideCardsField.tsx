@@ -5,6 +5,7 @@ import {
   DraggableSortable,
   DraggableSortableItem,
   toast,
+  useDocumentInfo,
   useField,
   useForm,
   useFormFields,
@@ -42,6 +43,7 @@ export function SlideCardsField(props: ArrayFieldClientProps): React.JSX.Element
   const { disabled, errorPaths = [], path, rows = [] } = useField<number>({ hasRows: true, potentiallyStalePath: props.path })
   const { addFieldRow, dispatchFields, getField, moveFieldRow, removeFieldRow, setModified } = useForm()
   const { openModal } = useModal()
+  const { setUploadStatus } = useDocumentInfo()
   const { code: localeCode } = useLocale()
   const count = rows.length
   // As in Payload's array field: while the form saves or loads, a change would be undone by the server's answer.
@@ -110,37 +112,51 @@ export function SlideCardsField(props: ArrayFieldClientProps): React.JSX.Element
     return ids
   }
 
-  const addSlides = async (source: ImageSource) => {
-    const ids = await imagesFrom(source, true)
-    if (ids.length === 0) return
-    // The rows as they are now, not when the files were chosen.
-    const start = getField(path)?.rows?.length ?? 0
-    ids.forEach((id, k) =>
-      addFieldRow({
-        path,
-        schemaPath,
-        rowIndex: start + k,
-        subFieldState: {
-          image: { initialValue: id, value: id, valid: true },
-          visible: { initialValue: true, value: true, valid: true },
-        },
-      }),
-    )
-    setNewIndex(start + ids.length - 1)
+  /**
+   * Gives `apply` the ids of the images from `source`. While files upload, and until `apply` has put them in the form,
+   * Payload's own upload status keeps its save button (and its save hotkey) disabled: a save then would leave them out.
+   */
+  const withImages = async (source: ImageSource, multiple: boolean, apply: (ids: (number | string)[]) => void) => {
+    const uploads = source.from === 'files'
+    if (uploads) setUploadStatus?.('uploading')
+    try {
+      apply(await imagesFrom(source, multiple))
+    } finally {
+      if (uploads) setUploadStatus?.('idle')
+    }
   }
 
-  const changeImage = async (rowId: string, source: ImageSource) => {
-    const [id] = await imagesFrom(source, false)
-    if (id === undefined) return
-    // Found by its id: the slide may have moved while the image was picked.
-    const index = (getField(path)?.rows ?? []).findIndex((row) => row.id === rowId)
-    if (index < 0) return
-    dispatchFields({ type: 'UPDATE', path: `${path}.${index}.image`, value: id })
-    setModified(true)
-    // The links keep their boxes, which were placed on the old image.
-    const links = getField(`${path}.${index}.hotspots`)?.rows?.length ?? 0
-    if (links > 0) toast.warning(`สไลด์นี้มีลิงก์บนรูป ${links} จุด ตรวจตำแหน่งลิงก์ในมุมมองรายการ`)
-  }
+  const addSlides = (source: ImageSource) =>
+    withImages(source, true, (ids) => {
+      if (ids.length === 0) return
+      // The rows as they are now, not when the files were chosen.
+      const start = getField(path)?.rows?.length ?? 0
+      ids.forEach((id, k) =>
+        addFieldRow({
+          path,
+          schemaPath,
+          rowIndex: start + k,
+          subFieldState: {
+            image: { initialValue: id, value: id, valid: true },
+            visible: { initialValue: true, value: true, valid: true },
+          },
+        }),
+      )
+      setNewIndex(start + ids.length - 1)
+    })
+
+  const changeImage = (rowId: string, source: ImageSource) =>
+    withImages(source, false, ([id]) => {
+      if (id === undefined) return
+      // Found by its id: the slide may have moved while the image was picked.
+      const index = (getField(path)?.rows ?? []).findIndex((row) => row.id === rowId)
+      if (index < 0) return
+      dispatchFields({ type: 'UPDATE', path: `${path}.${index}.image`, value: id })
+      setModified(true)
+      // The links keep their boxes, which were placed on the old image.
+      const links = getField(`${path}.${index}.hotspots`)?.rows?.length ?? 0
+      if (links > 0) toast.warning(`สไลด์นี้มีลิงก์บนรูป ${links} จุด ตรวจตำแหน่งลิงก์ในมุมมองรายการ`)
+    })
 
   useEffect(() => {
     if (newIndex === null) return

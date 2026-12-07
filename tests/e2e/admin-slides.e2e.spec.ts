@@ -379,6 +379,36 @@ test.describe('Slide cards', () => {
       await expect(errors).toHaveCount(0)
     })
 
+    test('the page cannot be saved while images upload', async ({ page }) => {
+      // A change first, so that only the upload can keep บันทึก disabled.
+      await page.locator('.slide-card').nth(1).locator('.slide-card__switch').click()
+      const save = page.locator('#action-save')
+      await expect(save).toBeEnabled()
+      const saves: string[] = []
+      page.on('request', (request) => {
+        if (request.method() === 'PATCH' && new URL(request.url()).pathname === `/api/slide-pages/${fx.slidePageId}`) saves.push(request.url())
+      })
+      let release!: () => void
+      const held = new Promise<void>((resolve) => (release = resolve))
+      await page.route('**/api/media', async (route) => {
+        if (route.request().method() === 'POST') await held
+        await route.continue()
+      })
+      await uploadThrough(page, page.getByRole('button', { name: '+ เพิ่มสไลด์' }), [await jpegFile('held.jpg', 141)])
+      await expect(page.locator('.slide-cards__progress')).toHaveText('กำลังอัปโหลด 0/1')
+      await expect(save).toBeDisabled()
+      // Payload's save hotkey is absorbed too: it would have sent a save without the new slide.
+      await page.keyboard.press('Control+s')
+      release()
+      await expect(page.locator('.slide-card')).toHaveCount(4)
+      await expect(save).toBeEnabled()
+      await saveDocument(page)
+      expect(saves).toHaveLength(1)
+      const th = await readSlides(fx.slidePageId, 'th')
+      expect(th.map((s) => s.visible)).toEqual([true, true, true, true])
+      expect(await filenameOf(th[3].image)).toMatch(/^held-/)
+    })
+
     test('several images from the library are added in the order they were ticked', async ({ page }) => {
       const a = await libraryImage('pick-a.jpg', 91)
       const b = await libraryImage('pick-b.jpg', 92)
