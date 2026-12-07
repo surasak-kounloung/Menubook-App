@@ -74,6 +74,21 @@ test.describe('Back office shell', () => {
     expect(navBg).toBe('rgb(31, 63, 107)')
   })
 
+  test("the save button keeps Payload's disabled look until something changes", async ({ page }) => {
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
+    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await waitForHydration(page, '.slide-card__switch')
+    const save = page.locator('#action-save')
+    await expect(save).toBeDisabled()
+    // "+ เพิ่มสไลด์" is an enabled primary button, in the brand blue.
+    const blue = await page.locator('.slide-cards__add').evaluate((el) => getComputedStyle(el).backgroundColor)
+    expect(blue).toBe('rgb(47, 111, 208)')
+    await expect(save).not.toHaveCSS('background-color', blue)
+    await page.locator('.slide-card').first().locator('.slide-card__switch').click()
+    await expect(save).toBeEnabled()
+    await expect(save).toHaveCSS('background-color', blue)
+  })
+
   test('the header icon shows the whole logo, and the open menu item is lighter blue', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
     await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)

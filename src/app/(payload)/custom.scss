@@ -151,7 +151,8 @@ body {
   border-radius: 8px;
 }
 
-.btn--style-primary {
+// A disabled one keeps Payload's grey: being unlayered, this rule would also win over Payload's `.btn--disabled`.
+.btn--style-primary:not(.btn--disabled) {
   --bg-color: var(--mb-primary);
   --hover-bg: #2559a8;
 }
