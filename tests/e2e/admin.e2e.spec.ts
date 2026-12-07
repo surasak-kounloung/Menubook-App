@@ -34,9 +34,13 @@ test.describe('Back office presentation', () => {
   test('slide rows show a thumbnail, the filename and the hidden state', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
     await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
-    // The row label is a <span>; the upload field inside the collapsed row repeats the name in a link.
-    for (const name of fixtures.filenames) await expect(page.locator('span').getByText(name, { exact: true })).toBeVisible()
-    await expect(page.locator('img[src*="/api/media/file/"], img[src*="/media/"]').first()).toBeVisible()
-    await expect(page.getByText('ซ่อน')).toHaveCount(1)
+    // The slides open as cards, in slide order; the full filename is in the title of the shortened name.
+    await expect(page.locator('.slide-card')).toHaveCount(2)
+    for (const [index, name] of fixtures.filenames.entries()) {
+      await expect(page.locator('.slide-card').nth(index).locator('.slide-card__filename[title]')).toHaveAttribute('title', name)
+    }
+    await expect(page.locator('img.slide-card__image[src^="/media/"]')).toHaveCount(2)
+    await expect(page.locator('img.slide-card__image[src^="/media/"]').first()).toBeVisible()
+    await expect(page.locator('.slide-card__hidden')).toHaveCount(1)
   })
 })

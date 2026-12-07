@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
+import type { Media } from '@/payload-types'
+
 import { getTestPayload, resetDb, createUser, createBook, TEST_PASSWORD } from './testPayload'
 import { makeImage, uploadImage } from './images'
 import { seedPublicSite, type SeededSite } from './publicSite'
@@ -47,6 +49,79 @@ export async function seedAdminFixtures(): Promise<{
     slidePageId: page.id,
     filenames: images.map((image) => image.filename ?? ''),
   }
+}
+
+/**
+ * Seeds the card-editor fixtures: an admin, book `main` and its slide page `promotion` with `slideCount` Thai slides
+ * (images `card-<n>.jpg`; slide 2 is hidden, every other slide shown) and no English or Chinese slides.
+ * Slide 2 also has one link on its image, to the page itself.
+ */
+export async function seedSlideCardFixtures({ slideCount = 3 }: { slideCount?: number } = {}): Promise<{
+  adminEmail: string
+  password: string
+  slidePageId: number | string
+  media: Media[]
+}> {
+  const payload = await getTestPayload()
+  await resetDb(payload)
+
+  const admin = await createUser(payload, 'admin', 'admin-cards-e2e@test.local')
+  const main = await createBook(payload, 'main', { isRoot: true })
+
+  const media: Media[] = []
+  for (let n = 1; n <= slideCount; n++) {
+    const data = await makeImage({ width: 800, height: 1000, format: 'jpeg', seed: n })
+    media.push(await uploadImage(payload, `card-${n}.jpg`, data, 'image/jpeg'))
+  }
+
+  const page = await payload.create({
+    collection: 'slide-pages',
+    locale: 'th',
+    data: { book: main.id, slug: 'promotion', locales: ['th', 'en', 'cn'] },
+    overrideAccess: true,
+  })
+  const selfLink = { type: 'internal' as const, page: { relationTo: 'slide-pages' as const, value: page.id } }
+  await payload.update({
+    collection: 'slide-pages',
+    id: page.id,
+    locale: 'th',
+    data: {
+      slides: media.map((image, index) => ({
+        image: image.id,
+        visible: index !== 1,
+        hotspots: index === 1 ? [{ link: selfLink, x: 10, y: 10, width: 100, height: 100 }] : [],
+      })),
+    },
+    overrideAccess: true,
+  })
+  await revalidatePublicCache()
+
+  return { adminEmail: admin.email, password: TEST_PASSWORD, slidePageId: page.id, media }
+}
+
+/**
+ * The slides of one language as stored, read like the back office does: without falling back to Thai.
+ * `visible` is read as the public page reads it (only `false` hides a slide).
+ */
+export async function readSlides(
+  id: number | string,
+  locale: 'th' | 'en' | 'cn',
+): Promise<{ image: number | string | null; visible: boolean }[]> {
+  const payload = await getTestPayload()
+  const doc = await payload.findByID({ collection: 'slide-pages', id, locale, fallbackLocale: false, depth: 0, overrideAccess: true })
+  return (doc.slides ?? []).map((slide) => ({
+    image: slide.image == null ? null : typeof slide.image === 'object' ? slide.image.id : slide.image,
+    visible: slide.visible !== false,
+  }))
+}
+
+/** Payload's Thai toast after a document is saved (`general:updatedSuccessfully` in @payloadcms/translations th). */
+export const SAVE_SUCCESS_TOAST = 'แก้ไขสำเร็จ'
+
+/** Presses Payload's own save button and waits for its success toast. */
+export async function saveDocument(page: Page): Promise<void> {
+  await page.locator('#action-save').click()
+  await expect(page.locator('.payload-toast-container')).toContainText(SAVE_SUCCESS_TOAST)
 }
 
 /** Logs in through the login form; waits for the sidebar nav, which does not depend on the UI language. */
