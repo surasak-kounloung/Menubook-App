@@ -17,6 +17,8 @@ export const Media: CollectionConfig = {
   slug: 'media',
   labels: { singular: 'รูปภาพ', plural: 'รูปภาพ' },
   admin: { group: 'คลังรูป' },
+  // A copy would fetch the file over HTTP (anonymous once CSRF applies) and keep the source's folder.
+  disableDuplicate: true,
   // Public pages get the files from the /media route handler; the documents themselves are for staff.
   access: staffOnly,
   hooks: {
@@ -28,10 +30,17 @@ export const Media: CollectionConfig = {
         if ((operation === 'create' || operation === 'update') && req.file) {
           req.file.name = hashedFilename(req.file.name, req.file.data)
         }
-        // A new file goes into the folder of today's Thai date; an update without a file keeps its folder.
-        // Runs before the storage plugin's prefix hook (appended after this one), which keeps the value.
-        if ((operation === 'create' || (operation === 'update' && req.file)) && args.data) {
-          args.data.prefix = dateFolder(new Date())
+        if ((operation === 'create' || operation === 'update') && args.data) {
+          // The storage folder is ours alone: a client can never choose a sub-folder inside it.
+          delete args.data._objectKey
+          if (operation === 'create' || req.file) {
+            // A new file goes into the folder of today's Thai date. Runs before the storage plugin's prefix hook
+            // (appended after this one), which keeps the value.
+            args.data.prefix = dateFolder(new Date())
+          } else {
+            // An update without a file keeps the stored folder, whatever the request sends.
+            delete args.data.prefix
+          }
         }
       },
     ],
