@@ -15,7 +15,6 @@ export type MetaView = {
   description: string
   canonical: string
   ogImage: (PickedImage & { absoluteUrl: string }) | null
-  favicon: PickedImage | null
 }
 export type MenuButtonView = LinkView & { image: PickedImage; label: string; labelAccent: string }
 export type HotspotView = LinkView & { x: number; y: number; width: number; height: number }

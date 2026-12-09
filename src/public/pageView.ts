@@ -61,7 +61,6 @@ function metaView(page: ResolvedPage, settings: SiteSetting, path: string): Meta
     description: own?.description || settings.metaDescription || '',
     canonical: base + path,
     ogImage: og ? { ...og, absoluteUrl: base + og.url } : null,
-    favicon: pickImage(settings.favicon, 'slide'),
   }
 }
 

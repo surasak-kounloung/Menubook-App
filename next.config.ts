@@ -3,6 +3,8 @@ import type { NextConfig } from 'next'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+import { FAVICON_URL } from './src/lib/favicon'
+
 const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
 
@@ -14,6 +16,10 @@ const nextConfig: NextConfig = {
     // case-insensitive filesystem (Windows) `/EN/` and `/en/` share one file, so one could be served as the other.
     // Tests and production run this same configuration.
     isrFlushToDisk: false,
+  },
+  // Browsers and crawlers ask for /favicon.ico on their own: answer with the icon the pages name.
+  async rewrites() {
+    return [{ source: '/favicon.ico', destination: FAVICON_URL }]
   },
   async headers() {
     return [

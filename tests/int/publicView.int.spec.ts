@@ -234,7 +234,6 @@ describe('meta and UI texts', () => {
     const v = await view('/en/promotion/', 'slides')
     expect(v.meta.canonical).toBe('https://menubook.example.com/en/promotion/')
     expect(v.meta.ogImage?.absoluteUrl).toBe(`https://menubook.example.com${url('og.jpg', 'slide')}`)
-    expect(v.meta.favicon).toEqual(pick('favicon.png', 'slide'))
   })
 
   it('UI texts come from the settings and fall back to the defaults of the language', async () => {

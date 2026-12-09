@@ -30,7 +30,6 @@ type ImageSpec = [name: string, width: number, height: number, format: Format, a
 
 const IMAGES: ImageSpec[] = [
   ['logo.png', 400, 112, 'png', true],
-  ['favicon.png', 64, 64, 'png'],
   ['og.jpg', 370, 277, 'jpeg'],
   ['banner-1.jpg', 1024, 317, 'jpeg'],
   ['banner-2.jpg', 1024, 317, 'jpeg'],
@@ -237,7 +236,6 @@ export async function seedPublicSite(payload: Payload): Promise<SeededSite> {
     locale: 'th',
     data: {
       logo: m('logo.png'),
-      favicon: m('favicon.png'),
       ogImage: m('og.jpg'),
       metaTitle: 'เมนูบุ๊ก วีสแควร์',
       metaDescription: 'คำอธิบายเริ่มต้น',

@@ -10,7 +10,6 @@ export type LegacyHead = {
   description: string
   canonical: string | null
   ogImage: string | null
-  favicon: string | null
   logo: string | null
 }
 /** `relFile` is the POSIX path of the `index.html` from the legacy root; `urlPath` starts and ends with `/`. */

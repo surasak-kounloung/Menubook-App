@@ -36,7 +36,6 @@ export function parseHead(html: string): LegacyHead {
     description: attribute('meta[name="description"]', 'content') ?? '',
     canonical: attribute('link[rel="canonical"]', 'href'),
     ogImage: attribute('meta[property="og:image"]', 'content'),
-    favicon: attribute('link[rel~="icon"]', 'href'),
     logo: attribute('.header-logo img', 'src'),
   }
 }

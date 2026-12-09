@@ -16,7 +16,6 @@ export const SiteSettings: GlobalConfig = {
   hooks: { afterChange: [revalidatePublicAfterGlobalChange] },
   fields: [
     { name: 'logo', type: 'upload', relationTo: 'media', label: 'โลโก้' },
-    { name: 'favicon', type: 'upload', relationTo: 'media', label: 'favicon' },
     { name: 'ogImage', type: 'upload', relationTo: 'media', label: 'รูปสำหรับแชร์ (og)' },
     {
       name: 'siteUrl',

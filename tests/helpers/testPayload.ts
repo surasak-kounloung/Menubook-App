@@ -49,7 +49,7 @@ function defaultSiteUrl(): string {
 async function resetSiteSettings(payload: Payload): Promise<void> {
   const ui = { backLabel: null, clearLabel: null, submitLabel: null, noResultText: null, searchPrefix: null }
   for (const locale of LOCALES) {
-    const shared = locale === 'th' ? { logo: null, favicon: null, ogImage: null, siteUrl: defaultSiteUrl() } : {}
+    const shared = locale === 'th' ? { logo: null, ogImage: null, siteUrl: defaultSiteUrl() } : {}
     await payload.updateGlobal({
       slug: 'site-settings',
       locale,

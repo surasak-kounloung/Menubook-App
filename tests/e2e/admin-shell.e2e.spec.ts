@@ -2,6 +2,13 @@ import { test, expect } from '@playwright/test'
 
 import { loginAs, seedAdminFixtures, waitForHydration } from '../helpers/e2e'
 
+// Width over height of the image file itself, once it has loaded.
+const naturalRatio = (img: import('@playwright/test').Locator) =>
+  img.evaluate(async (el: HTMLImageElement) => {
+    await el.decode()
+    return el.naturalWidth / el.naturalHeight
+  })
+
 test.describe('Back office shell', () => {
   let fixtures: Awaited<ReturnType<typeof seedAdminFixtures>>
 
@@ -13,7 +20,10 @@ test.describe('Back office shell', () => {
     await page.goto('/admin/login')
     const logo = page.locator('img[src="/assets/images/logo-vsq.png"]').first()
     await expect(logo).toBeVisible()
-    expect((await logo.boundingBox())!.width).toBeLessThanOrEqual(136)
+    const logoSize = (await logo.boundingBox())!
+    expect(logoSize.width).toBeLessThanOrEqual(136)
+    // The logo keeps its own proportions (it is not stretched to fill a fixed box).
+    expect(logoSize.width / logoSize.height).toBeCloseTo(await naturalRatio(logo), 1)
     const bg = await page.locator('.template-minimal').evaluate((el) => getComputedStyle(el).backgroundColor)
     expect(bg).toBe('rgb(31, 63, 107)')
 
@@ -112,6 +122,19 @@ test.describe('Back office shell', () => {
     expect(fontRequests.some((url) => new URL(url).pathname.startsWith('/assets/fonts/noto-sans-thai/'))).toBe(true)
   })
 
+  test('the back office shows the V Square favicon, not the Payload one', async ({ page }) => {
+    const iconLinks = () =>
+      page.locator('head link[rel~="icon"], head link[rel="apple-touch-icon"]').evaluateAll((links) => links.map((l) => l.getAttribute('href')))
+    await page.goto('/admin/login')
+    await expect(page.locator('form.login__form')).toBeVisible()
+    expect(await iconLinks()).toEqual(['/assets/images/favicon-vsq.ico'])
+    // After the in-app move from the login page, Next.js puts the new page's head tags in a moment later.
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
+    await expect.poll(iconLinks).toEqual(['/assets/images/favicon-vsq.ico'])
+    await page.reload()
+    expect(await iconLinks()).toEqual(['/assets/images/favicon-vsq.ico'])
+  })
+
   test('admin uses the light theme and the nav brand', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
@@ -141,12 +164,12 @@ test.describe('Back office shell', () => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
     await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
 
-    // graphics.Icon: the 68x56 logo shown 28px high in its navy box, not squeezed into Payload's 18px home link.
+    // graphics.Icon: the logo shown 28px high, in its own proportions, in its navy box, not squeezed into Payload's 18px home link.
     const icon = page.locator('.step-nav__home img[src="/assets/images/logo-vsq.png"]')
     await expect(icon).toBeVisible()
     const box = (await icon.boundingBox())!
     expect(box.height).toBe(28)
-    expect(box.width).toBeCloseTo((28 * 68) / 56, 0)
+    expect(box.width).toBeCloseTo(28 * (await naturalRatio(icon)), 0)
 
     // Payload marks the open collection with an indicator element inside its menu item, not with an `active` class.
     const background = (id: string) => page.locator(id).evaluate((el) => getComputedStyle(el).backgroundColor)

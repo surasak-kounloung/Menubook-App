@@ -30,7 +30,6 @@ export const MEDIA_USES: Use[] = [
   { collection: 'reviews', path: ['popupImage'], localized: 'popupImage' },
   { collection: 'position-pages', path: ['image'], localized: 'image' },
   { global: 'site-settings', path: ['logo'] },
-  { global: 'site-settings', path: ['favicon'] },
   { global: 'site-settings', path: ['ogImage'] },
 ]
 

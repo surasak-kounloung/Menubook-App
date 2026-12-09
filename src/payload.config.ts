@@ -7,6 +7,7 @@ import { th } from '@payloadcms/translations/languages/th'
 import sharp from 'sharp'
 
 import { isDevDatabase } from './lib/database'
+import { FAVICON_URL } from './lib/favicon'
 import { allowedOrigins } from './lib/origins'
 import { Books } from './collections/Books'
 import { SlidePages } from './collections/SlidePages'
@@ -39,6 +40,9 @@ export default buildConfig({
     },
     importMap: {
       baseDir: path.resolve(dirname),
+    },
+    meta: {
+      icons: [{ rel: 'icon', type: 'image/x-icon', url: FAVICON_URL }],
     },
   },
   collections: [Books, SlidePages, ReviewPages, Reviews, ReviewCategories, PositionPages, FormPages, Media, Users],

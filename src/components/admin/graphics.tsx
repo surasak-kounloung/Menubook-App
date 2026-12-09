@@ -4,7 +4,10 @@ import React from 'react'
 const LOGO_SRC = '/assets/images/logo-vsq.png'
 const LOGO_ALT = 'V Square Clinic'
 
-/** Page logo (login, verify): the legacy 68x56 file at 2x on its own navy backing, so it never sits on white. */
+/**
+ * Page logo (login, verify): 112px high in its own proportions, on its own navy backing, so it never sits on white.
+ * The width follows the file, so a new logo-vsq.png of another shape is never stretched.
+ */
 export function AdminLogo(): React.JSX.Element {
   return (
     <span
@@ -16,7 +19,7 @@ export function AdminLogo(): React.JSX.Element {
       }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- a static admin logo, not a public page image */}
-      <img alt={LOGO_ALT} height={112} src={LOGO_SRC} style={{ display: 'block', height: 112, width: 136 }} width={136} />
+      <img alt={LOGO_ALT} height={112} src={LOGO_SRC} style={{ display: 'block', height: 112, maxWidth: 136, objectFit: 'contain', width: 'auto' }} />
     </span>
   )
 }

@@ -23,7 +23,7 @@ import type {
   SitePage,
 } from './types'
 
-const EMPTY_HEAD: LegacyHead = { title: '', description: '', canonical: null, ogImage: null, favicon: null, logo: null }
+const EMPTY_HEAD: LegacyHead = { title: '', description: '', canonical: null, ogImage: null, logo: null }
 
 /** What is collected for one book while the pages are read. */
 type BookDraft = {
@@ -313,7 +313,7 @@ function canonicalHome(home: LegacyHome, relFile: string): LegacyHome {
 
 function canonicalHead(head: LegacyHead, relFile: string): LegacyHead {
   const fix = (value: string | null) => (value === null ? null : canonicalRef(value, relFile))
-  return { ...head, ogImage: fix(head.ogImage), favicon: fix(head.favicon), logo: fix(head.logo) }
+  return { ...head, ogImage: fix(head.ogImage), logo: fix(head.logo) }
 }
 
 /**
@@ -326,7 +326,6 @@ export function siteImageRefs(site: LegacySite): string[] {
     if (ref) refs.add(ref)
   }
   add(site.head.logo)
-  add(site.head.favicon)
   add(site.head.ogImage)
   for (const book of site.books) {
     for (const locale of LOCALES) {

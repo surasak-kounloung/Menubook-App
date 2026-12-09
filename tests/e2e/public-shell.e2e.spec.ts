@@ -41,6 +41,26 @@ test('head carries the title, description and canonical of the page', async ({ p
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://menubook.example.com/en/promotion/')
 })
 
+const FAVICON = '/assets/images/favicon-vsq.ico'
+const iconLinks = (page: import('@playwright/test').Page) =>
+  page.locator('head link[rel~="icon"], head link[rel="apple-touch-icon"]').evaluateAll((links) =>
+    links.map((l) => `${l.getAttribute('rel')} ${l.getAttribute('href')}`),
+  )
+
+test('every page type shows the V Square favicon', async ({ page }) => {
+  for (const url of ['/', '/en/promotion/', '/reviews/', '/coolyag/position/armpits/', '/coolyag/evaluation-form/', '/no-such-book/']) {
+    await page.goto(url)
+    expect(await iconLinks(page), url).toEqual([`icon ${FAVICON}`])
+  }
+})
+
+test('/favicon.ico answers with the V Square icon', async ({ request }) => {
+  const [direct, icon] = await Promise.all([request.get('/favicon.ico'), request.get(FAVICON)])
+  expect(direct.status()).toBe(200)
+  expect(icon.status()).toBe(200)
+  expect(await direct.body()).toEqual(await icon.body())
+})
+
 test('slide pages turn off zoom; other pages keep it', async ({ page }) => {
   await page.goto('/promotion/')
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /user-scalable=no/)

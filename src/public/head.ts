@@ -43,9 +43,12 @@ export function styleKindOf(view: PageView | null): StyleKind {
   return view.type === 'home' ? `home-${view.layout}` : view.type
 }
 
-/** The head tags of the legacy pages: title, description, canonical, Open Graph, Twitter card and icons. Empty values are left out. */
+/**
+ * The head tags of the legacy pages: title, description, canonical, Open Graph and Twitter card. Empty values are left out.
+ * The icon is the same on every page and comes from the layout (src/lib/favicon.ts).
+ */
 export function metadataFor(view: PageView): Metadata {
-  const { title, description, canonical, ogImage, favicon } = view.meta
+  const { title, description, canonical, ogImage } = view.meta
   const texts = { ...(title ? { title } : {}), ...(description ? { description } : {}) }
   const ogImages = ogImage
     ? [{ url: ogImage.absoluteUrl, ...(ogImage.width ? { width: ogImage.width } : {}), ...(ogImage.height ? { height: ogImage.height } : {}) }]
@@ -56,17 +59,5 @@ export function metadataFor(view: PageView): Metadata {
     ...(canonical ? { alternates: { canonical } } : {}),
     openGraph: { type: 'website', ...texts, ...(canonical ? { url: canonical } : {}), ...(ogImages ? { images: ogImages } : {}) },
     twitter: { card: 'summary_large_image', ...texts },
-    ...(favicon
-      ? {
-          icons: {
-            icon: [
-              { url: favicon.url, sizes: '32x32' },
-              { url: favicon.url, sizes: '192x192' },
-            ],
-            apple: favicon.url,
-          },
-          other: { 'msapplication-TileImage': favicon.url },
-        }
-      : {}),
   }
 }

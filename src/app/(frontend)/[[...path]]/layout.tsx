@@ -1,10 +1,15 @@
+import type { Metadata } from 'next'
 import React from 'react'
 
+import { FAVICON_URL } from '@/lib/favicon'
 import { DEFAULT_LOCALE, htmlLang } from '@/lib/urls'
 import { getPageView } from '@/public/getPageView'
 import { styleKindOf, stylesheetsFor } from '@/public/head'
 
 type Props = { children: React.ReactNode; params: Promise<{ path?: string[] }> }
+
+// Every public page, the 404 included, shows the same icon.
+export const metadata: Metadata = { icons: { icon: FAVICON_URL } }
 
 /**
  * Root layout of the public site. It sits under the catch-all route so that it knows the page of the URL: the language,

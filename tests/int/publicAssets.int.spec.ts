@@ -9,9 +9,13 @@ import { stylesheetsFor, viewportFor, type StyleKind } from '@/public/head'
 const PUBLIC = path.resolve('public')
 const LEGACY = path.resolve('..')
 const hasLegacy = existsSync(path.join(LEGACY, 'assets', 'css', 'main.css'))
+// The app's own files: not copied from the legacy site, or replaced on purpose.
 const NEW_FILES = [
   'css/app.css',
   'css/carousel.css',
+  // The icon of every page (src/lib/favicon.ts) and the back office logo, both given by V Square (2026-12-08).
+  'images/favicon-vsq.ico',
+  'images/logo-vsq.png',
   // The back office font (src/app/(payload)/custom.scss), not part of the legacy site.
   'fonts/noto-sans-thai/OFL.txt',
   'fonts/noto-sans-thai/noto-sans-thai-latin-ext-wght-normal.woff2',

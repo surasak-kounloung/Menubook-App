@@ -945,7 +945,6 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
 export interface SiteSetting {
   id: number;
   logo?: (number | null) | Media;
-  favicon?: (number | null) | Media;
   ogImage?: (number | null) | Media;
   siteUrl: string;
   metaTitle?: string | null;
@@ -966,7 +965,6 @@ export interface SiteSetting {
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
   logo?: T;
-  favicon?: T;
   ogImage?: T;
   siteUrl?: T;
   metaTitle?: T;

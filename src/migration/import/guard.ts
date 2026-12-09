@@ -59,10 +59,10 @@ export async function wipeContent(payload: Payload): Promise<void> {
 
   // A settings record that was never saved has no siteUrl and cannot be saved, so only touch it when it holds an image.
   const settings = await payload.findGlobal({ slug: 'site-settings', depth: 0, overrideAccess: true })
-  if (settings.logo != null || settings.favicon != null || settings.ogImage != null) {
+  if (settings.logo != null || settings.ogImage != null) {
     await payload.updateGlobal({
       slug: 'site-settings',
-      data: { logo: null, favicon: null, ogImage: null },
+      data: { logo: null, ogImage: null },
       overrideAccess: true,
       context: { skipDeleteGuards: true },
     })

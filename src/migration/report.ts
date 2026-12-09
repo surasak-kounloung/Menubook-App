@@ -76,7 +76,7 @@ const SKIPPED_LABELS: Record<string, string> = {
   'popup-image': 'รูป popup ของรีวิว',
   'position-image': 'รูปหน้าตำแหน่ง',
   background: 'รูปพื้นหลังหน้าแรก',
-  'site-image': 'รูปของเว็บ (โลโก้ favicon รูปสำหรับแชร์)',
+  'site-image': 'รูปของเว็บ (โลโก้ รูปสำหรับแชร์)',
 }
 
 const LEVELS: Array<[Issue['level'], string]> = [

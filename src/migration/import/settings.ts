@@ -13,13 +13,15 @@ const HEAD_PAGE = '/'
 
 type PageOf<K extends SitePage['kind']> = Extract<SitePage, { kind: K }>
 
-/** Logo, favicon, share image, site URL, default title and description (Thai), and the UI texts of every language. */
+/**
+ * Logo, share image, site URL, default title and description (Thai), and the UI texts of every language.
+ * The legacy favicon is not imported: the app has its own icon (src/lib/favicon.ts).
+ */
 export async function importSettings(payload: Payload, site: LegacySite, media: MediaImporter, out: Collector): Promise<void> {
   const { head } = site
-  const images: { logo?: number; favicon?: number; ogImage?: number } = {}
+  const images: { logo?: number; ogImage?: number } = {}
   const fields = [
     ['logo', 'โลโก้', head.logo],
-    ['favicon', 'favicon', head.favicon],
     ['ogImage', 'รูปสำหรับแชร์', head.ogImage],
   ] as const
   for (const [field, label, ref] of fields) {

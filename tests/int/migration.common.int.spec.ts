@@ -57,7 +57,7 @@ describe('legacy site: page discovery and common parts', () => {
   it('reads the head of the root page', () => {
     expect(parseHead(read(fx.root, 'index.html'))).toEqual({
       title: 'V Square Clinic คลินิกเสริมความงาม', description: 'คำอธิบายเว็บ', canonical: 'https://menubook.example.com/',
-      ogImage: 'assets/images/thumbnail_cover.jpg', favicon: 'assets/images/favicon.jpg', logo: 'assets/images/logo-vsq.png',
+      ogImage: 'assets/images/thumbnail_cover.jpg', logo: 'assets/images/logo-vsq.png',
     })
   })
   it('reads navigation with external links and new-tab targets', () => {
