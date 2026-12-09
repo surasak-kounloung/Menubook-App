@@ -15,7 +15,12 @@ import { createUser, getTestPayload, resetDb } from '../helpers/testPayload'
 let payload: Payload
 const dir = () => path.resolve(process.env.MEDIA_DIR!)
 /** Where a document's file `name` is stored: its date folder under MEDIA_DIR. */
-const fileOf = (doc: Media, name: string) => mediaFilePath(dir(), doc.prefix, name)!
+const fileOf = (doc: Media, name: string): string => {
+  const file = mediaFilePath(dir(), doc.prefix, name)
+  // A null path would make every "file is gone" check pass for the wrong reason.
+  expect(file, `${name} in "${doc.prefix}"`).not.toBeNull()
+  return file!
+}
 
 describe('media library', () => {
   beforeAll(async () => {
@@ -33,6 +38,7 @@ describe('media library', () => {
   const names = (doc: Media) => [doc.filename, doc.sizes?.slide?.filename, doc.sizes?.thumb?.filename, doc.sizes?.card?.filename]
 
   it('stores the original with a content hash and creates webp sizes', async () => {
+    at('2026-12-09T03:00:00Z')
     const doc = await uploadImage(payload, 'big.jpg', await makeImage({ width: 2400, height: 3840, format: 'jpeg' }), 'image/jpeg')
     expect(doc.filename).toMatch(/^big-[0-9a-f]{8}\.jpg$/)
     expect(doc.sizes?.slide?.width).toBe(1200)
@@ -42,11 +48,16 @@ describe('media library', () => {
       expect(fs.existsSync(fileOf(doc, f!))).toBe(true)
     }
     expect(doc.sizes?.slide?.filename).toMatch(/\.webp$/)
-    expect(pickImage(doc, 'slide')?.url).toBe('/media/' + encodeURIComponent(doc.sizes!.slide!.filename!))
+    expect(doc.prefix).toBe('2026/12/09')
+    expect(pickImage(doc, 'slide')?.url).toBe('/media/2026/12/09/' + encodeURIComponent(doc.sizes!.slide!.filename!))
+  })
+  it('keeps a flat /media/<file> URL for a document with an empty prefix', () => {
+    const doc = { filename: 'old 1.webp', mimeType: 'image/webp', width: 800, height: 600, prefix: '' } as Media
+    expect(pickImage(doc, 'slide')).toEqual({ url: '/media/old%201.webp', width: 800, height: 600 })
   })
   it('serves a right-sized webp original without recompressing', async () => {
     const doc = await uploadImage(payload, 'promo.webp', await makeImage({ width: 1200, height: 1920, format: 'webp' }), 'image/webp')
-    expect(pickImage(doc, 'slide')).toEqual({ url: '/media/' + encodeURIComponent(doc.filename!), width: 1200, height: 1920 })
+    expect(pickImage(doc, 'slide')).toEqual({ url: `/media/${doc.prefix}/` + encodeURIComponent(doc.filename!), width: 1200, height: 1920 })
   })
   it('never enlarges a small image', async () => {
     const doc = await uploadImage(payload, 'small.png', await makeImage({ width: 300, height: 200, format: 'png' }), 'image/png')
@@ -118,8 +129,8 @@ describe('media library', () => {
     expect(second.filename).toBe(first.filename)
     expect([first.prefix, second.prefix]).toEqual(['2026/12/09', '2026/12/10'])
     await payload.delete({ collection: 'media', id: first.id, overrideAccess: true })
-    for (const name of names(first)) expect(fs.existsSync(mediaFilePath(dir(), first.prefix, name!)!)).toBe(false)
-    for (const name of names(second)) expect(fs.existsSync(mediaFilePath(dir(), second.prefix, name!)!)).toBe(true)
+    for (const name of names(first)) expect(fs.existsSync(fileOf(first, name!))).toBe(false)
+    for (const name of names(second)) expect(fs.existsSync(fileOf(second, name!))).toBe(true)
   })
   it('puts a replacement file in the folder of its own day and removes the old files', async () => {
     at('2026-12-09T03:00:00Z')
@@ -128,8 +139,8 @@ describe('media library', () => {
     const data = await makeImage({ width: 2400, height: 2400, format: 'jpeg', seed: 2 })
     const after = await payload.update({ collection: 'media', id: before.id, data: {}, file: { data, mimetype: 'image/jpeg', name: 'swap.jpg', size: data.length }, overrideAccess: true })
     expect(after.prefix).toBe('2026/12/11')
-    for (const name of names(after)) expect(fs.existsSync(mediaFilePath(dir(), after.prefix, name!)!)).toBe(true)
-    for (const name of names(before)) expect(fs.existsSync(mediaFilePath(dir(), before.prefix, name!)!)).toBe(false)
+    for (const name of names(after)) expect(fs.existsSync(fileOf(after, name!))).toBe(true)
+    for (const name of names(before)) expect(fs.existsSync(fileOf(before, name!))).toBe(false)
   })
   it('does not move the files when only the description changes', async () => {
     at('2026-12-09T03:00:00Z')
@@ -137,6 +148,7 @@ describe('media library', () => {
     at('2026-12-12T03:00:00Z')
     const updated = await payload.update({ collection: 'media', id: doc.id, data: { alt: 'คำอธิบาย' }, overrideAccess: true })
     expect(updated.prefix).toBe('2026/12/09')
+    for (const name of names(doc)) expect(fs.existsSync(path.join(dir(), '2026', '12', '09', name!))).toBe(true)
   })
   it('lets staff open a dated file through the storage handler of /api/media/file', async () => {
     at('2026-12-09T03:00:00Z')

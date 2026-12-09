@@ -39,8 +39,21 @@ test.describe('Back office presentation', () => {
     for (const [index, name] of fixtures.filenames.entries()) {
       await expect(page.locator('.slide-card').nth(index).locator('.slide-card__filename[title]')).toHaveAttribute('title', name)
     }
+    for (const [index, prefix] of fixtures.prefixes.entries()) {
+      await expect(page.locator('.slide-card').nth(index).locator('img.slide-card__image')).toHaveAttribute('src', new RegExp(`^/media/${prefix}/`))
+    }
     await expect(page.locator('img.slide-card__image[src^="/media/"]')).toHaveCount(2)
     await expect(page.locator('img.slide-card__image[src^="/media/"]').first()).toBeVisible()
     await expect(page.locator('.slide-card__hidden')).toHaveCount(1)
+  })
+
+  test('staff open a dated image through /api/media/file, the public cannot', async ({ page, request }) => {
+    const url = `/api/media/file/${encodeURIComponent(fixtures.filenames[0])}`
+    await loginAs(page, fixtures.editorEmail, fixtures.password)
+    // As an <img> in the back office sends it: Payload takes the login cookie of a same-origin request only.
+    const staff = await page.request.get(url, { headers: { 'Sec-Fetch-Site': 'same-origin' } })
+    expect(staff.status()).toBe(200)
+    expect(staff.headers()['content-type']).toMatch(/^image\//)
+    expect((await request.get(url, { maxRedirects: 0 })).status()).not.toBe(200)
   })
 })

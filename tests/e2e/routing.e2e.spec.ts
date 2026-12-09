@@ -58,24 +58,26 @@ test('admin and API keep their URLs', async ({ request }) => {
   expect(await me.json()).toHaveProperty('user', null)
 })
 const IMMUTABLE = 'public, max-age=31536000, immutable'
-test('uploaded images are served under /media/ including odd filenames', async ({ request }) => {
+test('uploaded images are served from their date folder under /media/, including odd filenames', async ({ request }) => {
+  expect(files.prefix).toMatch(/^\d{4}\/\d{2}\/\d{2}$/)
   const thumb = files.thaiFilename.replace(/\.webp$/, '-thumb.webp')
   for (const name of [files.thaiFilename, files.symbolFilename, thumb, ...files.oddFilenames]) {
-    const res = await get(request, '/media/' + encodeURIComponent(name))
+    const res = await get(request, `/media/${files.prefix}/${encodeURIComponent(name)}`)
     expect(res.status()).toBe(200)
     expect(res.headers()['content-type']).toContain('image/webp')
     expect(res.headers()['cache-control']).toBe(IMMUTABLE)
   }
 })
 test('the media URL cannot reach files outside the media folder', async ({ request }) => {
-  for (const url of ['/media/..%2F.env', '/media/%2e%2e/%2e%2e/package.json', '/media/missing.webp']) {
+  const folder = files.prefix
+  for (const url of ['/media/..%2F.env', '/media/%2e%2e/%2e%2e/package.json', '/media/missing.webp', `/media/${folder}/..%2F.env`, `/media/${folder}/%2e%2e/x.webp`, '/media/2026/13/45/x.webp']) {
     const res = await get(request, url)
     expect([400, 404]).toContain(res.status())
   }
 })
 test('media documents are staff-only in the API while /media/ still serves the files', async ({ request }) => {
   expect([401, 403]).toContain((await get(request, '/api/media')).status())
-  expect((await get(request, '/media/' + encodeURIComponent(files.thaiFilename))).status()).toBe(200)
+  expect((await get(request, `/media/${files.prefix}/${encodeURIComponent(files.thaiFilename)}`)).status()).toBe(200)
 })
 test('a missing image answers exactly 404', async ({ request }) => {
   expect((await get(request, '/media/missing.webp')).status()).toBe(404)

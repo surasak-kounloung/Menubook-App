@@ -12,6 +12,8 @@ export async function seedAdminFixtures(): Promise<{
   password: string
   slidePageId: number | string
   filenames: string[]
+  /** The date folder (`YYYY/MM/DD`) each seeded image was stored in, in the order of `filenames`. */
+  prefixes: string[]
 }> {
   const payload = await getTestPayload()
   await resetDb(payload)
@@ -48,6 +50,7 @@ export async function seedAdminFixtures(): Promise<{
     password: TEST_PASSWORD,
     slidePageId: page.id,
     filenames: images.map((image) => image.filename ?? ''),
+    prefixes: images.map((image) => image.prefix ?? ''),
   }
 }
 
@@ -145,7 +148,7 @@ export async function loginAs(page: Page, email: string, password: string): Prom
 }
 
 /** Seeds the pages used by the routing tests and uploads two images with awkward filenames. */
-export async function seedRoutingFixtures(): Promise<{ thaiFilename: string; symbolFilename: string; oddFilenames: string[] }> {
+export async function seedRoutingFixtures(): Promise<{ thaiFilename: string; symbolFilename: string; oddFilenames: string[]; prefix: string }> {
   const payload = await getTestPayload()
   await resetDb(payload)
 
@@ -162,10 +165,12 @@ export async function seedRoutingFixtures(): Promise<{ thaiFilename: string; sym
 
   const names = ['02_หัตถการยอดฮิต-TH-030426.webp', 'Pro-Fill&Firm [Th] card.webp']
   const stored: string[] = []
+  let prefix = ''
   for (const [index, name] of names.entries()) {
     const data = await makeImage({ width: 600, height: 800, format: 'webp', seed: index + 1 })
     const media = await uploadImage(payload, name, data, 'image/webp')
     stored.push(media.filename ?? '')
+    prefix = media.prefix ?? ''
   }
   const odd: string[] = []
   for (const [index, name] of ['ลด50%.webp', 'promo..final.webp', '.hidden.webp'].entries()) {
@@ -173,7 +178,7 @@ export async function seedRoutingFixtures(): Promise<{ thaiFilename: string; sym
     odd.push((await uploadImage(payload, name, data, 'image/webp')).filename ?? '')
   }
   await revalidatePublicCache()
-  return { thaiFilename: stored[0], symbolFilename: stored[1], oddFilenames: odd }
+  return { thaiFilename: stored[0], symbolFilename: stored[1], oddFilenames: odd, prefix }
 }
 
 /** Empties the test database and writes the public site the public-page browser tests read. */

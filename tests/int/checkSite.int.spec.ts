@@ -55,6 +55,15 @@ it('passes a site whose pages and images all answer, and fetches each image once
   expect(site.requested.filter((u) => u.endsWith('/media/a-1234abcd-slide.webp'))).toHaveLength(1)
 })
 
+it('requests an image under a date folder by its whole path', async () => {
+  const site = fakeSite({
+    '/promotion/': { body: '<img src="/media/2026/12/09/a-1234abcd-slide.webp">' },
+    '/media/2026/12/09/a-1234abcd-slide.webp': {},
+  })
+  expect((await check(site)).problems).toEqual([])
+  expect(site.requested.filter((u) => u.endsWith('/media/2026/12/09/a-1234abcd-slide.webp'))).toHaveLength(1)
+})
+
 describe('images written only in the page text', () => {
   const flight = (json: string): string => `<script>self.__next_f.push([1,${JSON.stringify(json)}])</script>`
 

@@ -13,8 +13,9 @@ const IMMUTABLE = 'public, max-age=31536000, immutable'
 const dir = () => path.resolve(process.env.MEDIA_DIR!)
 const written: string[] = []
 const put = (name: string, content: string | Buffer = 'bytes') => {
+  mkdirSync(path.dirname(path.join(dir(), name)), { recursive: true })
   writeFileSync(path.join(dir(), name), content)
-  written.push(name)
+  written.push(name.split('/')[0])
 }
 const call = (...segments: string[]) => GET(new Request('http://localhost/media/x'), { params: Promise.resolve({ path: segments }) })
 
@@ -53,6 +54,46 @@ describe('GET /media/[...path]', () => {
     put('promo..final-1234abcd.webp')
     expect((await call('a%20b.webp')).status).toBe(200)
     expect((await call('promo..final-1234abcd.webp')).status).toBe(200)
+  })
+
+  it('serves a file from its date folder with the same headers as a flat one', async () => {
+    const bytes = Buffer.from([9, 8, 7, 6])
+    put('2026/12/09/x.webp', bytes)
+    const res = await call('2026', '12', '09', 'x.webp')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('image/webp')
+    expect(res.headers.get('content-length')).toBe(String(bytes.length))
+    expect(res.headers.get('cache-control')).toBe(IMMUTABLE)
+    expect(Buffer.from(await res.arrayBuffer()).equals(bytes)).toBe(true)
+  })
+
+  it('still serves a flat file next to the date folders', async () => {
+    put('x.webp')
+    put('2026/12/09/x.webp')
+    expect((await call('x.webp')).status).toBe(200)
+  })
+
+  it('answers 404 with an empty body for a bad date folder or name', async () => {
+    put('2026/12/09/x.jpg')
+    put('2026/12/09/.x.jpg')
+    put('2026/12/09/x.gif')
+    mkdirSync(path.join(dir(), '2026/12/09/dir.webp'), { recursive: true })
+    const cases: string[][] = [
+      ['2026', '13', '45', 'x.jpg'],
+      ['2026', '12', '09', '..', 'x.jpg'],
+      ['a', 'b', 'c', 'x.jpg'],
+      ['2026', '12', '09', '.x.jpg'],
+      ['2026', '12', 'x.jpg'],
+      ['2026', '12', '09', 'x.gif'],
+      ['2026', '12', '09'],
+      ['2026', '12', '09', 'dir.webp'],
+      ['2026', '12', '10', 'x.jpg'],
+    ]
+    for (const segments of cases) {
+      const res = await call(...segments)
+      expect(res.status, JSON.stringify(segments)).toBe(404)
+      expect(await res.text()).toBe('')
+    }
   })
 
   it('answers 404 with an empty body for bad or unknown names', async () => {
