@@ -78,6 +78,18 @@ describe('images written only in the page text', () => {
     expect(site.requested.some((u) => u.includes('cdn.example.com'))).toBe(false)
   })
 
+  it('joins a /media/ path that Next split across two flight chunks before looking for it', async () => {
+    const body =
+      '<script>self.__next_f.push([1,"a:[\\"$\\",{\\"url\\":\\"/media/2026/12/09/logo-vsq-ba4"])</script>' +
+      '<script>self.__next_f.push([1,"67778-slide.webp\\",\\"alt\\":\\"x\\"}]"])</script>'
+    const whole = '/media/2026/12/09/logo-vsq-ba467778-slide.webp'
+    const site = fakeSite({ '/promotion/': { body }, [whole]: {} })
+    const { problems } = await check(site)
+    expect(problems).toEqual([])
+    expect(site.requested).toContain('http://127.0.0.1:3000' + whole)
+    expect(site.requested.some((u) => u.endsWith('logo-vsq-ba4'))).toBe(false)
+  })
+
   it('reports a missing image that only the flight payload names', async () => {
     const site = fakeSite({ '/promotion/': { body: flight('{"url":"/media/gone-1234abcd.webp"}') } })
     const { problems } = await check(site)

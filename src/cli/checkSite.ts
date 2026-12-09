@@ -80,7 +80,27 @@ function imageSources(html: string): string[] {
 const TEXT_MEDIA_PATH = /(?<=["'(=\s,[>])\/media\/(?:[^"\\'\s<>()]|\([^"\\'\s<>()]*\))+/g
 const TEXT_IMAGE_URL = /https?:\/\/(?:[^"\\'\s<>()]|\([^"\\'\s<>()]*\))+?\.(?:jpe?g|png|gif|webp|avif|svg)(?:\?[^"\\'\s<>)]*)?(?=["\\'\s<>)]|$)/gi
 
-function textImageSources(html: string): string[] {
+/** One `self.__next_f.push([1,"..."])` chunk of the inlined React Server Components payload; group 1 is its JSON string literal. */
+const FLIGHT_CHUNK = /self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g
+
+/**
+ * Next may cut a long string, and so a `/media/...` path, between two chunks. The chunks are decoded and joined in
+ * order, and scanned as one text, apart from the rest of the page.
+ */
+function scanTexts(html: string): string[] {
+  const chunks: string[] = []
+  const rest = html.replace(FLIGHT_CHUNK, (_chunk, literal: string) => {
+    try {
+      chunks.push(JSON.parse(literal) as string)
+    } catch {
+      return _chunk // not a valid string literal: leave it to the plain scan
+    }
+    return ' '
+  })
+  return [chunks.join(''), rest]
+}
+
+function textImageSources(page: string): string[] {
   const unescape = (match: string): string => match.replaceAll('&amp;', '&').replaceAll('\\u0026', '&')
   const ownMedia = (source: string): string => {
     try {
@@ -90,7 +110,9 @@ function textImageSources(html: string): string[] {
       return source
     }
   }
-  return [...html.matchAll(TEXT_MEDIA_PATH), ...html.matchAll(TEXT_IMAGE_URL)].map((match) => ownMedia(unescape(match[0])))
+  return scanTexts(page).flatMap((text) =>
+    [...text.matchAll(TEXT_MEDIA_PATH), ...text.matchAll(TEXT_IMAGE_URL)].map((match) => ownMedia(unescape(match[0]))),
+  )
 }
 
 function answered(response: Response): string {
