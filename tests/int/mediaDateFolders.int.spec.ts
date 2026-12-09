@@ -95,6 +95,21 @@ describe('media:date-folders', () => {
     expect(before.length).toBe(listFiles().length)
   })
 
+  it('finishes a run that stopped inside one document: some files moved, some still at the root', async () => {
+    const a = await flatImage('a.jpg', 1)
+    const all = namesOf(a)
+    expect(all.length).toBe(4)
+    fs.mkdirSync(path.dirname(at(FOLDER, a.filename!)), { recursive: true })
+    for (const n of all.slice(0, 2)) fs.renameSync(at('', n), at(FOLDER, n))
+    const report = await moveMediaToDateFolders(payload, { folder: FOLDER, dryRun: false })
+    expect(report).toEqual({ moved: 1, dbOnly: 0, skipped: 0, missing: [] })
+    expect((await get(a.id)).prefix).toBe(FOLDER)
+    for (const n of all) {
+      expect(fs.existsSync(at(FOLDER, n))).toBe(true)
+      expect(fs.existsSync(at('', n))).toBe(false)
+    }
+  })
+
   it('reports only dbOnly when every file is already in the folder', async () => {
     const a = await flatImage('a.jpg', 1)
     fs.mkdirSync(path.dirname(at(FOLDER, a.filename!)), { recursive: true })

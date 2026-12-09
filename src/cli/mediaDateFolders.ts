@@ -36,7 +36,7 @@ export async function moveMediaToDateFolders(payload: Payload, { folder, dryRun,
         report.skipped++
         continue
       }
-      const names = [...new Set([doc.filename, doc.sizes?.slide?.filename, doc.sizes?.thumb?.filename, doc.sizes?.card?.filename])].filter(
+      const names = [...new Set([doc.filename, ...Object.values(doc.sizes ?? {}).map((size) => size?.filename)])].filter(
         (name): name is string => !!name,
       )
       const unusable: string[] = []
