@@ -47,6 +47,14 @@ test.describe('Back office presentation', () => {
     await expect(page.locator('.slide-card__hidden')).toHaveCount(1)
   })
 
+  test('yes/no columns read enable or disable, not จริง or เท็จ', async ({ page }) => {
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
+    await page.goto('/admin/collections/books')
+    // The only seeded book is the root book, so its "is root" cell reads enable.
+    await expect(page.locator('.bool-cell')).toHaveText(['enable'])
+    await expect(page.locator('.table')).not.toContainText(/จริง|เท็จ/)
+  })
+
   test('staff open a dated image through /api/media/file, the public cannot', async ({ page, request }) => {
     const url = `/api/media/file/${encodeURIComponent(fixtures.filenames[0])}`
     await loginAs(page, fixtures.editorEmail, fixtures.password)

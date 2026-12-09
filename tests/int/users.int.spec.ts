@@ -1,3 +1,4 @@
+import { initI18n } from '@payloadcms/translations'
 import type { Payload } from 'payload'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
@@ -48,6 +49,12 @@ describe('locales, roles and user access', () => {
   it('shows the back office in Thai only', () => {
     expect(Object.keys(payload.config.i18n.supportedLanguages)).toEqual(['th'])
     expect(payload.config.i18n.fallbackLanguage).toBe('th')
+  })
+
+  it('shows yes/no fields as enable and disable instead of จริง and เท็จ', async () => {
+    const i18n = await initI18n({ config: payload.config.i18n, context: 'client', language: 'th' })
+    expect([i18n.t('general:true'), i18n.t('general:false')]).toEqual(['enable', 'disable'])
+    expect(i18n.t('general:save')).toBe('บันทึก')
   })
 
   it('refuses to delete the last administrator', async () => {

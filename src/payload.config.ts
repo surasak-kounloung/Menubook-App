@@ -63,8 +63,9 @@ export default buildConfig({
   i18n: {
     supportedLanguages: { th },
     fallbackLanguage: 'th',
-    // The back office's link to the public page of the document being edited.
-    translations: { th: { version: { preview: 'ดูหน้าเว็บ' } } },
+    // `version.preview`: the back office's link to the public page of the document being edited.
+    // `general.true`/`general.false`: what yes/no fields show in lists and filters (Payload's Thai is จริง/เท็จ).
+    translations: { th: { general: { true: 'enable', false: 'disable' }, version: { preview: 'ดูหน้าเว็บ' } } },
   },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
