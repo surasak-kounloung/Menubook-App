@@ -101,7 +101,8 @@ describe('migration: write guard, content wipe and media importer', () => {
     for (const c of [...CONTENT_COLLECTIONS, 'media'] as const) expect((await payload.count({ collection: c })).totalDocs).toBe(0)
     expect((await payload.findGlobal({ slug: 'site-settings', depth: 0 })).logo ?? null).toBeNull()
     expect((await payload.findByID({ collection: 'users', id: admin.id })).email).toBe(admin.email)
-    expect(fs.readdirSync(path.resolve(process.env.MEDIA_DIR!))).toEqual([])
+    // Files live in date folders; emptied folders may stay behind.
+    expect(fs.readdirSync(path.resolve(process.env.MEDIA_DIR!), { recursive: true, withFileTypes: true }).filter((e) => e.isFile())).toEqual([])
   })
   it('wipes a database whose settings were never saved', async () => {
     await createBook(payload, 'main', { isRoot: true })

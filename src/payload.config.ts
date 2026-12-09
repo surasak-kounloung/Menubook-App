@@ -1,4 +1,5 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import { cloudStoragePlugin } from '@payloadcms/plugin-cloud-storage'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
 import { buildConfig } from 'payload'
@@ -8,6 +9,7 @@ import sharp from 'sharp'
 
 import { isDevDatabase } from './lib/database'
 import { FAVICON_URL } from './lib/favicon'
+import { dateFolderStorage } from './lib/mediaStorage'
 import { allowedOrigins } from './lib/origins'
 import { Books } from './collections/Books'
 import { SlidePages } from './collections/SlidePages'
@@ -84,5 +86,10 @@ export default buildConfig({
   }),
   upload: { limits: { fileSize: 20 * 1024 * 1024 } },
   sharp,
-  plugins: [],
+  plugins: [
+    // Uploads go into <MEDIA_DIR>/YYYY/MM/DD. `prefix: ''` makes the plugin save each document's own folder in a
+    // `prefix` field while the collection itself has no folder. Payload access control stays on, so
+    // /api/media/file/<filename> is still for staff only.
+    cloudStoragePlugin({ collections: { media: { adapter: dateFolderStorage, prefix: '' } } }),
+  ],
 })

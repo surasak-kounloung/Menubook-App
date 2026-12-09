@@ -5,6 +5,7 @@ import { mediaInUseGuard } from '@/hooks/deleteGuards'
 import { revalidatePublicAfterChange, revalidatePublicAfterDelete } from '@/hooks/revalidatePublic'
 import { hashedFilename } from '@/lib/hashedFilename'
 import { mediaDir } from '@/lib/mediaDir'
+import { dateFolder } from '@/lib/mediaFolder'
 
 const webp = (quality: number) => ({ format: 'webp' as const, options: { quality } })
 
@@ -23,9 +24,14 @@ export const Media: CollectionConfig = {
     afterChange: [revalidatePublicAfterChange],
     afterDelete: [revalidatePublicAfterDelete],
     beforeOperation: [
-      ({ operation, req }) => {
+      ({ args, operation, req }) => {
         if ((operation === 'create' || operation === 'update') && req.file) {
           req.file.name = hashedFilename(req.file.name, req.file.data)
+        }
+        // A new file goes into the folder of today's Thai date; an update without a file keeps its folder.
+        // Runs before the storage plugin's prefix hook (appended after this one), which keeps the value.
+        if ((operation === 'create' || (operation === 'update' && req.file)) && args.data) {
+          args.data.prefix = dateFolder(new Date())
         }
       },
     ],
@@ -38,7 +44,10 @@ export const Media: CollectionConfig = {
     },
   ],
   upload: {
+    // Files are written by the storage plugin (src/lib/mediaStorage.ts); this folder is still the media root.
     staticDir: mediaDir(),
+    // The same picture uploaded on two days keeps one file name, in two date folders.
+    filenameCompoundIndex: ['filename', 'prefix'],
     mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
     adminThumbnail: 'thumb',
     // Cropping or moving the focal point would rewrite the files under the same hashed name,

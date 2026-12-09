@@ -122,11 +122,13 @@ describe('a full import of the fixture', () => {
 
 it('refuses to run again on top of the imported content, then replaces it with --fresh', async () => {
   await expect(runImport(payload, opts())).rejects.toMatchObject({ code: 'content-exists' })
-  const before = { media: (await payload.count({ collection: 'media' })).totalDocs, files: fs.readdirSync(path.resolve(process.env.MEDIA_DIR!)).length }
+  // Files in MEDIA_DIR and its date folders.
+  const mediaFiles = () => fs.readdirSync(path.resolve(process.env.MEDIA_DIR!), { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length
+  const before = { media: (await payload.count({ collection: 'media' })).totalDocs, files: mediaFiles() }
   const again = await runImport(payload, opts({ fresh: true, confirmWipe: 'menubook_test' }))
   expect(again.counts).toMatchObject({ books: 3, reviews: 6, reviewCategories: 5 })
   expect((await payload.count({ collection: 'media' })).totalDocs).toBe(before.media)
-  expect(fs.readdirSync(path.resolve(process.env.MEDIA_DIR!)).length).toBe(before.files)
+  expect(mediaFiles()).toBe(before.files)
 }, 180_000)
 it('stops before writing anything when the legacy data is inconsistent', async () => {
   await resetDb(payload); const bad = await buildLegacyFixture(otherTmp)

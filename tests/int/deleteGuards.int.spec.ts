@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { PAGE_COLLECTIONS } from '@/fields/link'
 import { BOOK_REFERRERS, findLinkUsage, findMediaUsage, LINK_USES, MEDIA_USES, type Use } from '@/hooks/deleteGuards'
+import { mediaFilePath } from '@/lib/mediaFolder'
 import type { Book } from '@/payload-types'
 
 import { dataAt, walkFields } from '../helpers/configFields'
@@ -80,8 +81,10 @@ describe('delete guards', () => {
 
   it('deletes an unused image and removes its files', async () => {
     const free = await uploadImage(payload, 'free.jpg', await makeImage({ width: 2400, height: 2400, format: 'jpeg' }), 'image/jpeg')
+    const file = mediaFilePath(path.resolve(process.env.MEDIA_DIR!), free.prefix, free.filename!)!
+    expect(fs.existsSync(file)).toBe(true)
     await payload.delete({ collection: 'media', id: free.id })
-    expect(fs.existsSync(path.join(path.resolve(process.env.MEDIA_DIR!), free.filename!))).toBe(false)
+    expect(fs.existsSync(file)).toBe(false)
   })
 
   it('refuses to delete a book that still has pages, reviews or categories', async () => {
