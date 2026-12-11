@@ -1,1 +1,10 @@
 public/assets/** -text
+deploy/**/*.sh text eol=lf
+deploy/bin/mb text eol=lf
+deploy/**/*.conf text eol=lf
+deploy/**/*.service text eol=lf
+deploy/**/*.timer text eol=lf
+deploy/**/*.yml text eol=lf
+deploy/**/*.html text eol=lf
+deploy/**/*.mjs text eol=lf
+deploy/test/fixtures/** binary
