@@ -49,8 +49,8 @@ docker run -d --name "$name-nginx" --network "container:$name-pause" \
 # Wait until Nginx and the stub answer
 ready=0
 for _ in $(seq 1 30); do
-  if docker exec "$name-pause" curl -sk -o /dev/null --max-time 2 \
-    --resolve menubook-new.example.com:443:127.0.0.1 https://menubook-new.example.com/; then
+  if [ "$(docker exec "$name-pause" curl -sk -o /dev/null -w "%{http_code}" --max-time 2 \
+    --resolve menubook-new.example.com:443:127.0.0.1 https://menubook-new.example.com/)" = 200 ]; then
     ready=1
     break
   fi

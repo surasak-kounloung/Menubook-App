@@ -85,10 +85,13 @@ else
   fi
 
   # 3. every image under the media dir is served with a long cache
+  # Same rule as the app route: file, or YYYY/MM/DD/file; no leading dot; jpg, jpeg, png, webp
+  accepted='^(([0-9]{4}/(0[1-9]|1[0-2])/(0[1-9]|[12][0-9]|3[01])/)?[^./][^/]*\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP]))$'
   count=0
   declare -A by_ext=()
   while IFS= read -r -d '' file; do
     rel="${file#"$media_dir"/}"
+    [[ "$rel" =~ $accepted ]] || continue # not served by design, covered in check 4
     enc="$(encode_path "$rel")"
     req -I "https://$host/media/$enc"
     count=$((count + 1))
@@ -123,6 +126,20 @@ else
     req --path-as-is "https://$host$p"
     [ "$status" = 404 ] || fail "GET $p ต้องได้ 404 แต่ได้ $status"
   done
+  # a missing file's 404 must not be cached for a year
+  req "https://$host/media/missing-menubook-check.webp"
+  if header cache-control | grep -qi immutable; then
+    fail "404 ของรูปที่ไม่มีต้องไม่มี Cache-Control แบบ immutable"
+  fi
+
+  # 4b. files that exist but the route refuses must be 404 too (local fixtures only)
+  if [ "$stub" -eq 1 ]; then
+    for p in /media/2026/12/09/.hidden.webp /media/2026/12/09/skip.gif \
+      /media/2026/13/09/bad-month.webp /media/a/two-segment.webp; do
+      req --path-as-is "https://$host$p"
+      [ "$status" = 404 ] || fail "GET $p เป็นไฟล์ที่มีอยู่จริงแต่ต้องได้ 404 แต่ได้ $status"
+    done
+  fi
 
   # 5. upload size limit is 25m: 21 MB passes, 26 MB is refused
   head -c $((21 * 1024 * 1024)) /dev/zero > "$work/upload"
