@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# Control-flow test of release.sh and rollback.sh in a debian:bookworm-slim container, with stub commands
+# (systemd-run, systemctl, docker, npm, curl) and a fake /srv/menubook tree. Needs Docker only.
+# Run on the dev machine: bash deploy/test/release.test.sh
+set -euo pipefail
+
+if [ -z "${MB_IN_CONTAINER:-}" ]; then
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && { pwd -W 2>/dev/null || pwd; })"
+  export MSYS_NO_PATHCONV=1
+  docker build -q -t menubook-deploy-test - > /dev/null <<'DOCKERFILE'
+FROM debian:bookworm-slim
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends openssl curl ca-certificates \
+    > /dev/null && useradd --system --home-dir /srv/menubook --shell /usr/sbin/nologin menubook
+DOCKERFILE
+  exec docker run --rm -e MB_IN_CONTAINER=1 -v "$here:/deploy:ro" menubook-deploy-test \
+    bash /deploy/test/release.test.sh
+fi
+
+# ---- inside the container ----
+fails=0
+ok() { echo "ผ่าน: $1"; }
+bad() { echo "ไม่ผ่าน: $1"; fails=$((fails + 1)); }
+check() { # check <description> <command...>
+  local d="$1"; shift
+  if "$@" > /dev/null 2>&1; then ok "$d"; else bad "$d"; fi
+}
+contains() { grep -qF -- "$2" "$1"; }
+expect_rc() { # expect_rc <want> <description> <log>: compares $rc, shows the log when different
+  if [ "$rc" -eq "$1" ]; then ok "$2"; else bad "$2 (ได้ $rc ควรเป็น $1)"; cat "$3"; fi
+}
+
+ctl=/ctl calls=/work/calls.log
+mkdir -p "$ctl" /work /fakecg/system.slice/fake.scope
+chmod 755 /work
+: > "$calls"
+chmod 666 "$calls"
+echo 123456789 > /fakecg/system.slice/fake.scope/memory.current # 117 MB
+
+# ---- stub commands, first on PATH ----
+stub() { printf '#!/bin/bash\n%s\n' "$2" > "/usr/local/bin/$1"; chmod 755 "/usr/local/bin/$1"; }
+# shellcheck disable=SC2016 # the stub bodies are meant to expand $* when they run
+stub systemd-run 'echo "systemd-run $*" >> /work/calls.log
+while [ "$1" != "--" ]; do shift; done; shift; exec "$@"'
+# shellcheck disable=SC2016
+stub systemctl 'echo "systemctl $*" >> /work/calls.log
+if [ "$1" = show ]; then echo /system.slice/fake.scope; fi
+exit 0'
+stub docker 'echo "docker $*" >> /work/calls.log
+case "$*" in
+  *pg_dump*) echo FAKEDUMP ;;
+  *pg_restore*) cat > /dev/null; [ -e /ctl/fail-restore ] && exit 1 ;;
+esac
+exit 0'
+stub curl 'echo "curl $*" >> /work/calls.log
+cat /ctl/health-status 2>/dev/null || echo 200'
+stub npm 'echo "npm $*" >> /work/calls.log
+case "$*" in
+  "ci "*) [ -e /ctl/fail-npm-ci ] && exit 1
+          mkdir -p node_modules/.bin
+          printf "#!/bin/sh\nsleep 2\nmkdir -p .next/cache\necho x > .next/cache/c\necho id > .next/BUILD_ID\n" > node_modules/.bin/next
+          chmod 755 node_modules/.bin/next ;;
+  "run migrate") [ -e /ctl/fail-migrate ] && exit 1 ;;
+  "run check:site"*) [ -e /ctl/fail-site ] && exit 1 ;;
+esac
+exit 0'
+mkdir -p /ctl
+rm -f /ctl/*
+
+root="$(mktemp -d /work/root.XXXXXX)"
+chmod 755 "$root"
+export MENUBOOK_ROOT="$root" MENUBOOK_SYSTEMD_DIR="$root/etc-systemd" MB_CGROUP_FS=/fakecg
+export HEALTH_TIMEOUT=3 MIN_FREE_MB=1 LEGACY_DIR=/legacy-fake
+mkdir -p "$MENUBOOK_SYSTEMD_DIR" "$root/shared/media/2026/12/09"
+echo "SECRET=do-not-touch" > "$root/shared/.env"
+echo "image-bytes" > "$root/shared/media/2026/12/09/a.webp"
+env_sum="$(sha256sum "$root/shared/.env")"
+media_sum="$(cd "$root/shared/media" && find . -type f -exec sha256sum {} + | sort)"
+
+# A fake project tarball: the real deploy/ files plus a package.json
+make_tar() { # make_tar <sha7> -> prints the tarball path
+  local p="/work/proj-$1"
+  rm -rf "$p"; mkdir -p "$p"
+  cp -R /deploy "$p/deploy"
+  rm -rf "$p/deploy/test/fixtures"
+  echo '{"name":"fake"}' > "$p/package.json"
+  tar -czf "/work/menubook-$1.tar.gz" -C "$p" .
+  echo "/work/menubook-$1.tar.gz"
+}
+cur() { basename "$(readlink "$root/current" 2> /dev/null || echo none)"; }
+count() { find "$root/releases" -mindepth 1 -maxdepth 1 2> /dev/null | wc -l; }
+run() { # run <log> <command...>: sets rc
+  local log="$1"; shift
+  rc=0
+  "$@" > "$log" 2>&1 || rc=$?
+}
+
+rel=(bash /deploy/bin/release.sh)
+t1="$(make_tar aaaaaaa)"
+t2="$(make_tar bbbbbbb)"
+t3="$(make_tar ccccccc)"
+t4="$(make_tar ddddddd)"
+t5="$(make_tar eeeeeee)"
+
+echo "--- --first on an empty tree"
+run /work/o1 "${rel[@]}" --first "$t1"
+expect_rc 0 "--first ออกด้วย 0" /work/o1
+id1="$(cur)"
+check "current ชี้ release แรก" test "$id1" != none
+check ".env ใน release เป็น symlink ไป shared/.env" test "$(readlink "$root/releases/$id1/.env")" = "$root/shared/.env"
+check "พิมพ์บรรทัด build พร้อม 117 MB" grep -Eq '^build: [0-9]+ วินาที หน่วยความจำสูงสุด 117 MB$' /work/o1
+check "ลบ .next/cache หลัง build" test ! -e "$root/releases/$id1/.next/cache"
+check "ไม่ลบ .next/BUILD_ID" test -e "$root/releases/$id1/.next/BUILD_ID"
+check "build ใช้ MemoryMax=1800M" contains "$calls" "MemoryMax=1800M"
+check "npm ci ใช้ MemoryMax=1500M" contains "$calls" "MemoryMax=1500M"
+check "ไม่รัน check:site เมื่อ --first" bash -c "! grep -q 'check:site' $calls"
+check "ตั้ง enable และ restart" bash -c "grep -q 'systemctl enable menubook' $calls && grep -q 'systemctl restart menubook' $calls"
+check "daemon-reload" contains "$calls" "systemctl daemon-reload"
+check "ติดตั้ง unit" test -f "$MENUBOOK_SYSTEMD_DIR/menubook.service" -a -f "$MENUBOOK_SYSTEMD_DIR/menubook-backup.timer"
+check "ติดตั้ง mb และ check-nginx.sh ใน bin" test -x "$root/bin/mb" -a -x "$root/bin/check-nginx.sh" -a -x "$root/bin/check-neighbours.sh" -a -x "$root/bin/rollback.sh"
+check "ติดตั้ง 50x.html" test -f "$root/shared/errors/50x.html"
+check "ไม่ติดตั้งไฟล์ Nginx" test ! -e "$MENUBOOK_SYSTEMD_DIR/menubook-app.conf" -a ! -d "$root/nginx"
+check "มี dump pre-<id>" bash -c "ls $root/backups/db/menubook_prod-*-pre-$id1.dump"
+check "release เป็นของ menubook" test "$(stat -c %U "$root/releases/$id1/package.json")" = menubook
+
+echo "--- second release (not --first)"
+sleep 1
+run /work/o2 "${rel[@]}" "$t2"
+expect_rc 0 "release ที่สองออกด้วย 0" /work/o2
+id2="$(cur)"
+check "current เปลี่ยนไป release ใหม่" test "$id2" != "$id1" -a "$id2" != none
+check "รัน check:site ด้วย --base และ --legacy" grep -Eq 'npm run check:site -- --base http://127.0.0.1:3000 --legacy /legacy-fake' "$calls"
+check "เก็บสอง release" test "$(count)" -eq 2
+
+echo "--- third release prunes to the new one and the previous current"
+sleep 1
+run /work/o3 "${rel[@]}" "$t3"
+expect_rc 0 "release ที่สามออกด้วย 0" /work/o3
+id3="$(cur)"
+check "เหลือสอง release" test "$(count)" -eq 2
+check "เหลือ release ใหม่และ release เดิมของ current" bash -c "test -d $root/releases/$id3 -a -d $root/releases/$id2 -a ! -e $root/releases/$id1"
+
+echo "--- failure before the switch (npm ci fails)"
+sleep 1
+touch /ctl/fail-npm-ci
+before_cur="$(cur)"
+run /work/o4 "${rel[@]}" "$t4"
+rm -f /ctl/fail-npm-ci
+expect_rc 1 "ล้มก่อนสลับ ออกด้วย 1" /work/o4
+check "current ยังชี้ที่เดิม" test "$(cur)" = "$before_cur"
+check "ลบโฟลเดอร์ release ที่ทำค้างแล้ว" test "$(count)" -eq 2 -a ! -e "$root/releases/$id3-ddddddd"
+check "ไม่มีโฟลเดอร์ -ddddddd เหลือ" bash -c "! ls $root/releases | grep -q ddddddd"
+check "ข้อความล้มเป็นภาษาไทยและไม่บอกคำสั่งย้อนกลับ" bash -c "grep -q 'ไม่ได้สลับ' /work/o4 && ! grep -q rollback.sh /work/o4"
+
+echo "--- failure in migrate keeps current and names the dump"
+sleep 1
+touch /ctl/fail-migrate
+run /work/o4b "${rel[@]}" "$t4"
+rm -f /ctl/fail-migrate
+expect_rc 1 "migrate ล้ม ออกด้วย 1" /dev/null
+check "current ยังชี้ที่เดิม (migrate)" test "$(cur)" = "$before_cur"
+check "บอกชื่อ dump pre-" grep -q 'pre-' /work/o4b
+
+echo "--- bad tarball name and missing file"
+cp "$t4" /work/other.tar.gz
+run /work/o4c "${rel[@]}" /work/other.tar.gz
+expect_rc 1 "ชื่อไฟล์ผิดรูปแบบ ออกด้วย 1" /dev/null
+run /work/o4d "${rel[@]}" /work/menubook-0000000.tar.gz
+expect_rc 1 "ไม่มีไฟล์ ออกด้วย 1" /dev/null
+check "ไม่แตะ current" test "$(cur)" = "$before_cur"
+
+echo "--- failure after the switch (health never 200)"
+sleep 1
+echo 503 > /ctl/health-status
+run /work/o5 "${rel[@]}" "$t5"
+expect_rc 2 "ล้มหลังสลับ ออกด้วย 2" /work/o5
+id5="$(cur)"
+check "current ชี้ release ใหม่แล้ว" bash -c "[[ '$id5' == *-eeeeeee ]]"
+check "พิมพ์คำสั่งย้อนกลับ" contains /work/o5 "$root/bin/rollback.sh"
+check "บอกชื่อ dump pre-<id>" contains /work/o5 "pre-$id5"
+
+echo "--- rollback.sh"
+echo 200 > /ctl/health-status
+run /work/o6 bash /deploy/bin/rollback.sh
+expect_rc 0 "rollback ออกด้วย 0" /work/o6
+check "current ย้อนกลับไป release เดิม" test "$(cur)" = "$id3"
+check "rollback ระบุ dump pre-<id> ของ release ที่ถูกย้อน" contains /work/o6 "pre-$id5"
+check "rollback เตือนว่าฐานข้อมูลไม่ถูกย้อน" contains /work/o6 "ฐานข้อมูลไม่ถูกย้อน"
+check "rollback บอก path ของไฟล์ dump" grep -q "menubook_prod-.*-pre-$id5.dump" /work/o6
+check "rollback รัน check:site" bash -c "[ \$(grep -c 'npm run check:site' $calls) -ge 3 ]"
+rm -rf "$root/releases/$id5" "$root/releases/$id2"
+run /work/o7 bash /deploy/bin/rollback.sh
+expect_rc 1 "rollback ไม่มี release อื่น ออกด้วย 1" /dev/null
+check "ไม่เปลี่ยน current" test "$(cur)" = "$id3"
+
+echo "--- untouched shared data"
+check "shared/.env ไม่เปลี่ยน (sha256sum)" test "$env_sum" = "$(sha256sum "$root/shared/.env")"
+check "shared/media ไม่เปลี่ยน" test "$media_sum" = "$(cd "$root/shared/media" && find . -type f -exec sha256sum {} + | sort)"
+check "ไม่พิมพ์ค่าใน .env" bash -c "! grep -q do-not-touch /work/o1 /work/o2 /work/o3 /work/o4 /work/o5 /work/o6"
+
+[ "$fails" -eq 0 ] || { echo "ล้ม $fails รายการ"; exit 1; }
+echo "ผ่านทั้งหมด"

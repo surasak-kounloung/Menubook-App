@@ -1,0 +1,19 @@
+[Unit]
+Description=Menubook app (Next.js and Payload)
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+
+[Service]
+User=menubook
+Group=menubook
+WorkingDirectory=/srv/menubook/current
+Environment=PATH=/opt/node/v26.14.0/bin:/usr/bin:/bin
+ExecStartPre=/opt/node/v26.14.0/bin/npm run check:env
+ExecStart=/opt/node/v26.14.0/bin/npm run start -- -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=5
+MemoryHigh=800M
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

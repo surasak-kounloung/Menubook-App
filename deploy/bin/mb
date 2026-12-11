@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Runs a project command as the menubook user inside the current release, in a memory-limited cgroup scope.
+# Usage: mb [--memory <size>] run <npm-script> [-- <args>]
+#        mb [--memory <size>] exec <command> [args]
+# Env:   MB_RELEASE_DIR (default <root>/current), MB_UNIT (name of the scope, optional),
+#        ADMIN_PASSWORD (passed through only when set), MENUBOOK_ROOT (tests only).
+# Exit code is the exit code of the command.
+set -euo pipefail
+
+usage() {
+  echo "ใช้: mb [--memory <ขนาด เช่น 1500M>] run <npm-script> [-- <อาร์กิวเมนต์>]" >&2
+  echo "     mb [--memory <ขนาด>] exec <คำสั่ง> [อาร์กิวเมนต์]" >&2
+  exit 2
+}
+
+if [ "$(id -u)" -ne 0 ]; then
+  exec sudo --preserve-env=ADMIN_PASSWORD,MB_RELEASE_DIR,MB_UNIT,MENUBOOK_ROOT "$0" "$@"
+fi
+
+memory=1500M
+if [ "${1:-}" = "--memory" ]; then
+  [ $# -ge 2 ] || usage
+  memory="$2"
+  shift 2
+fi
+[[ "$memory" =~ ^[0-9]+[KMG]$ ]] || { echo "ขนาดหน่วยความจำไม่ถูกต้อง: $memory (ตัวอย่าง 1500M)" >&2; exit 2; }
+
+mode="${1:-}"
+[ $# -ge 1 ] || usage
+shift
+case "$mode" in
+  run)
+    [ $# -ge 1 ] || usage
+    cmd=(npm run "$@")
+    ;;
+  exec)
+    [ $# -ge 1 ] || usage
+    cmd=("$@")
+    ;;
+  *) usage ;;
+esac
+
+dir="${MB_RELEASE_DIR:-${MENUBOOK_ROOT:-/srv/menubook}/current}"
+cd "$dir" || { echo "เข้าโฟลเดอร์ $dir ไม่ได้" >&2; exit 1; }
+
+# No NODE_ENV on purpose: with it set, npm ci skips the devDependencies that the build needs.
+envs=(HOME=/srv/menubook PATH=/opt/node/v26.14.0/bin:/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8)
+if [ -n "${ADMIN_PASSWORD:-}" ]; then
+  envs+=("ADMIN_PASSWORD=$ADMIN_PASSWORD")
+fi
+unit=()
+if [ -n "${MB_UNIT:-}" ]; then
+  unit=("--unit=$MB_UNIT")
+fi
+
+exec systemd-run --scope --quiet "${unit[@]}" -p "MemoryMax=$memory" -p MemorySwapMax=1G -- \
+  nice -n 10 runuser -u menubook -- env -i "${envs[@]}" "${cmd[@]}"
