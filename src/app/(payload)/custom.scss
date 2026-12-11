@@ -143,9 +143,11 @@ textarea {
     gap: 24px;
     padding: 0;
 
+    // Payload's own `.login__brand` adds `margin-bottom: calc(var(--base) * 2)` (40px) on top of the `gap` above.
     .login__brand {
       display: flex;
       justify-content: center;
+      margin-bottom: 0;
     }
 
     form.login__form {
