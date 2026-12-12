@@ -5,7 +5,8 @@
 # npm ci and no build, against a throwaway postgres:17 on a throwaway internal network (no internet), with a
 # test-only .env of dummy values (never the real .env).
 # Checks: sharp loads, check:env, payload migrate, create-admin, the app started with the ExecStart of the package's
-# menubook.service answers 200 on /api/users/me and the pages (404 on a missing page with a trailing slash).
+# menubook.service answers 200 on /api/users/me and /admin/login, and 404 on / and on a missing page with a
+# trailing slash while the database has no page; with --import, 200 on the pages.
 # Prints the anonymous memory peak of each memory-heavy step, run alone: "anon" in the app container's memory.stat,
 # sampled every second (the measure release.sh uses). Probes and check:site run in a second
 # container that shares the app's network, so their memory is not counted in the app's.
@@ -254,15 +255,22 @@ mem_start "$app"
 app_start
 probe start1 /api/users/me /admin/login / /no-such-page/
 expect_200 start1 "ฐานข้อมูลหลัง migrate" /api/users/me /admin/login
-# A public URL with a trailing slash goes through the rewrite in src/proxy.ts; 404 = the page answered
-if grep -qx '/no-such-page/ 404' "$logs/start1"; then
-  ok "หน้าที่ไม่มี /no-such-page/ ตอบ 404 (ผ่าน rewrite ของ src/proxy.ts)"
-else
-  bad "หน้าที่ไม่มี /no-such-page/ ตอบ 404 (ผ่าน rewrite ของ src/proxy.ts)"
-fi
+# The database has no page yet, so every public page is a 404 that the page itself renders (getPageView finds
+# nothing, then notFound()): / here, 200 only after the import. A public URL with a trailing slash goes through the
+# beforeFiles rewrite in next.config.ts first.
+for p in / /no-such-page/; do
+  if grep -qx -- "$p 404" "$logs/start1"; then
+    ok "ฐานข้อมูลยังไม่มีหน้า: $p ตอบ 404"
+  else
+    bad "ฐานข้อมูลยังไม่มีหน้า: $p ตอบ 404"
+  fi
+done
 sleep 3
 mem_stop "$app" "app หลังเริ่มและโหลดหน้า (ฐานข้อมูลหลัง migrate)"
-if ! grep -qx '/api/users/me 200' "$logs/start1" || ! grep -qx '/no-such-page/ 404' "$logs/start1"; then show_app_log; fi
+if ! grep -qx '/api/users/me 200' "$logs/start1" || ! grep -qx '/ 404' "$logs/start1" ||
+  ! grep -qx '/no-such-page/ 404' "$logs/start1"; then
+  show_app_log
+fi
 echo "หยุด app"
 app_stop
 
