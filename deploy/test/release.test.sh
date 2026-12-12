@@ -120,14 +120,15 @@ echo "image-bytes" > "$root/shared/media/2026/12/09/a.webp"
 env_sum="$(sha256sum "$root/shared/.env")"
 media_sum="$(cd "$root/shared/media" && find . -type f -exec sha256sum {} + | sort)"
 
-# A fake project tarball: the real deploy/ files plus a package.json
+# A fake project tarball: the real deploy/ files plus a package.json, members at the archive root like git archive
+# writes them (no ./ member, whose mode would replace the staging folder's)
 make_tar() { # make_tar <sha7> -> prints the tarball path
   local p="/work/proj-$1"
   rm -rf "$p"; mkdir -p "$p"
   cp -R /deploy "$p/deploy"
   rm -rf "$p/deploy/test/fixtures"
   echo '{"name":"fake"}' > "$p/package.json"
-  tar -czf "/work/menubook-$1.tar.gz" -C "$p" .
+  (cd "$p" && find . -mindepth 1 -maxdepth 1 -printf '%P\n' | tar -czf "/work/menubook-$1.tar.gz" -T -)
   echo "/work/menubook-$1.tar.gz"
 }
 cur() { basename "$(readlink "$root/current" 2> /dev/null || echo none)"; }
@@ -171,6 +172,7 @@ check "ไม่ติดตั้งไฟล์ Nginx" test ! -e "$MENUBOOK_SY
 check "มี dump pre-<id>" bash -c "ls $root/backups/db/menubook_prod-*-pre-$id1.dump"
 check "บอก path ของ dump ก่อน migrate" grep -Eq "^dump ก่อน migrate: $root/backups/db/menubook_prod-[0-9]{8}-[0-9]{4}-pre-$id1\.dump$" /work/o1
 check "release เป็นของ menubook" test "$(stat -c %U "$root/releases/$id1/package.json")" = menubook
+check "โฟลเดอร์ release เป็น menubook 0700" test "$(stat -c %U:%a "$root/releases/$id1")" = menubook:700
 
 check "ไม่ใช้ไฟล์ที่ถูกแก้ใน release: backup ที่ติดตั้งเหมือนต้นฉบับ" cmp -s /deploy/bin/menubook-backup.sh "$root/bin/menubook-backup.sh"
 check "ไม่ใช้ไฟล์ที่ถูกแก้ใน release: mb ที่ติดตั้งเหมือนต้นฉบับ" cmp -s /deploy/bin/mb "$root/bin/mb"
@@ -417,6 +419,7 @@ check "ไม่รัน check:site เมื่อ --first" bash -c "! grep -q
 check "ไฟล์ของแพ็กเกจอยู่ใน release" test -f "$root/releases/$idp1/node_modules/fake-dep/index.js" -a -f "$root/releases/$idp1/.next/BUILD_ID" -a -f "$root/releases/$idp1/.release-info" -a -x "$root/releases/$idp1/node_modules/.bin/next"
 check "release มี deploy/ ของตัวเอง" test -f "$root/releases/$idp1/deploy/bin/release.sh"
 check "release เป็นของ menubook" test "$(stat -c %U "$root/releases/$idp1/node_modules/fake-dep/index.js")" = menubook
+check "โฟลเดอร์ release เป็น menubook 0700" test "$(stat -c %U:%a "$root/releases/$idp1")" = menubook:700
 check ".env ใน release เป็น symlink ไป shared/.env" test "$(readlink "$root/releases/$idp1/.env")" = "$root/shared/.env"
 check "release ที่สำเร็จมี .release-ok" test -f "$root/releases/$idp1/.release-ok"
 check "staging ว่าง" staging_empty

@@ -249,7 +249,7 @@ main() {
     step='แตกไฟล์'
     # One unpacked copy, not two: everything but deploy/ moves (same filesystem) into the release folder.
     # deploy/, which root runs and installs from, stays in the root-only staging folder; the release gets a copy.
-    mkdir "$rel"
+    mkdir -m 0700 "$rel"
     find "$stage" -mindepth 1 -maxdepth 1 ! -name deploy -exec mv -t "$rel" -- {} +
     cp -a "$stage/deploy" "$rel/deploy"
   else
