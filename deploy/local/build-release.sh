@@ -36,7 +36,8 @@ if [ -n "$dirty" ]; then
 fi
 docker info > /dev/null 2>&1 || die "เรียก Docker ไม่ได้ เปิด Docker Desktop ให้ทำงานก่อน แล้วรันใหม่"
 
-name='' work='' out='' docker_pid='' done=0 start=$SECONDS
+# name, work, out and part are set only once this run owns what they name: cleanup removes exactly those
+name='' work='' out='' part='' docker_pid='' done=0 start=$SECONDS
 cache="$repo/.tmp/build-cache"
 
 # shellcheck disable=SC2329 # invoked by the EXIT trap
@@ -54,7 +55,9 @@ cleanup() {
   if [ -n "$work" ]; then
     rm -rf "$work"
   fi
-  rm -f "$cache/$node_tar.part" "$cache/SHASUMS256.txt.part"
+  if [ -n "$part" ]; then
+    rm -f "$cache/$node_tar$part" "$cache/SHASUMS256.txt$part"
+  fi
   if [ "$done" -ne 1 ] && [ -n "$out" ]; then
     rm -f "$out" "$out.sha256"
   fi
@@ -77,28 +80,32 @@ sha="$(git rev-parse HEAD)"
 now="$(date +%s)"
 id="$(date -d "@$now" +%Y%m%d-%H%M%S)-${sha:0:7}"
 built="$(date -d "@$now" -Iseconds)"
-name="menubook-build-$id"
 mkdir -p "$repo/.tmp" "$cache/npm"
+# This run owns everything named after $id once mkdir has made its work folder (mkdir is atomic). Another run in the
+# same second at the same commit stops here, before cleanup has anything of that run to remove. A run that already
+# finished has removed its work folder but left its package, so the package is checked after the mkdir.
+mkdir "$repo/.tmp/build-$id" 2> /dev/null ||
+  die "มีการทำแพ็กเกจ release $id อยู่แล้ว (โฟลเดอร์ .tmp/build-$id) รอให้เสร็จ หรือรอหนึ่งวินาทีแล้วรันใหม่"
+work="$repo/.tmp/build-$id"
+part=".part-$id"
 [ ! -e "$repo/.tmp/menubook-$id-built.tar.gz" ] || die "มี .tmp/menubook-$id-built.tar.gz อยู่แล้ว รอหนึ่งวินาทีแล้วรันใหม่"
 out="$repo/.tmp/menubook-$id-built.tar.gz"
 echo "ทำแพ็กเกจ release $id จาก commit $(git log --oneline -1)"
 
 if [ ! -f "$cache/$node_tar" ]; then
   echo "ดาวน์โหลด Node $node_version"
-  curl -fsSL -o "$cache/$node_tar.part" "$node_url/$node_tar" || die "ดาวน์โหลด Node ไม่ได้ ตรวจเน็ตแล้วรันใหม่"
-  mv "$cache/$node_tar.part" "$cache/$node_tar"
+  curl -fsSL -o "$cache/$node_tar$part" "$node_url/$node_tar" || die "ดาวน์โหลด Node ไม่ได้ ตรวจเน็ตแล้วรันใหม่"
+  mv "$cache/$node_tar$part" "$cache/$node_tar"
 fi
 if [ ! -f "$cache/SHASUMS256.txt" ]; then
-  curl -fsSL -o "$cache/SHASUMS256.txt.part" "$node_url/SHASUMS256.txt" || die "ดาวน์โหลด SHASUMS256.txt ไม่ได้ ตรวจเน็ตแล้วรันใหม่"
-  mv "$cache/SHASUMS256.txt.part" "$cache/SHASUMS256.txt"
+  curl -fsSL -o "$cache/SHASUMS256.txt$part" "$node_url/SHASUMS256.txt" || die "ดาวน์โหลด SHASUMS256.txt ไม่ได้ ตรวจเน็ตแล้วรันใหม่"
+  mv "$cache/SHASUMS256.txt$part" "$cache/SHASUMS256.txt"
 fi
 if ! (cd "$cache" && sha256sum -c --ignore-missing SHASUMS256.txt); then
   rm -f "$cache/$node_tar" "$cache/SHASUMS256.txt"
   die "ไฟล์ Node ไม่ตรงกับ SHASUMS256.txt ลบไฟล์ที่ดาวน์โหลดแล้ว รันใหม่เพื่อดาวน์โหลดใหม่"
 fi
 
-work="$repo/.tmp/build-$id"
-mkdir "$work"
 # The repository's own bytes (LF): with core.autocrlf (Git for Windows' default) git archive would write CRLF
 git -c core.autocrlf=false archive --format=tar -o "$work/source.tar" HEAD
 
@@ -137,6 +144,8 @@ sha256sum "menubook-$ID-built.tar.gz" > "menubook-$ID-built.tar.gz.sha256"
 du -sm "$rel" | cut -f1 > /work/unpacked-mb
 IN_CONTAINER
 
+# The container's name comes from $id, which this run owns (the work folder above)
+name="menubook-build-$id"
 echo "build ใน container $name ($image) ที่ /srv/menubook/releases/$id"
 # In the background, so that a signal reaches the traps while docker runs
 docker run --rm --name "$name" \
