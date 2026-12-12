@@ -2,7 +2,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 import { createUser, getTestPayload, TEST_PASSWORD } from '../helpers/testPayload'
-import { loginAs, seedPublicFixtures } from '../helpers/e2e'
+import { loginAs, seedPublicFixtures, waitForHydration } from '../helpers/e2e'
 import type { SeededSite } from '../helpers/publicSite'
 
 let site: SeededSite
@@ -66,9 +66,11 @@ test('hiding a slide in the back office shows on the public page within 10 secon
   const before = (await slideSources(page)).length
   await loginAs(page, adminEmail, TEST_PASSWORD)
   await page.goto(`/admin/collections/slide-pages/${site.pages.promotion}`)
-  // Rows start collapsed: open the first row, untick แสดง, save.
-  await page.locator('#field-slides .array-field__row').nth(0).locator('.collapsible__toggle').click()
-  await page.locator('#field-slides__0__visible').uncheck()
+  await waitForHydration(page, '.slide-cards')
+  // The slides open as cards: switch the first one off, save.
+  const first = page.getByRole('switch', { name: 'แสดงสไลด์ 1', exact: true })
+  await first.click()
+  await expect(first).toHaveAttribute('aria-checked', 'false')
   await page.click('#action-save')
   await expect(page.locator('.payload-toast-container')).toContainText(/./)
   await expectWithin10s(page, '/promotion/', async (p) => (await slideSources(p)).length === before - 1)
