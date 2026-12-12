@@ -104,6 +104,16 @@ git -c core.autocrlf=false archive --format=tar -o "$work/source.tar" HEAD
 
 cat > "$work/build.sh" << 'IN_CONTAINER'
 set -euo pipefail
+# Node needs libatomic1, which the base image lacks (the VM gets it in docs/deploy-vm.md 3.3). If bullseye has
+# left deb.debian.org, this build container (never the VM) takes it from archive.debian.org.
+if ! ldconfig -p | grep -q 'libatomic\.so\.1'; then
+  echo "--- apt-get install libatomic1"
+  export DEBIAN_FRONTEND=noninteractive
+  if ! { apt-get update -qq && apt-get install -y -qq --no-install-recommends libatomic1; } > /tmp/apt.log 2>&1; then
+    echo "deb http://archive.debian.org/debian bullseye main" > /etc/apt/sources.list
+    apt-get update -qq && apt-get install -y -qq --no-install-recommends libatomic1 > /dev/null
+  fi
+fi
 node_dir="/opt/node/$NODE_VERSION"
 rel="/srv/menubook/releases/$ID"
 mkdir -p "$node_dir" "$rel"
