@@ -47,7 +47,7 @@ for d in "$root"/releases/*/; do
     prev_id="$n"
   fi
 done
-[ -n "$prev_id" ] || die "ไม่มี release ก่อนหน้าเก็บไว้ ย้อนกลับไม่ได้ ไม่ได้เปลี่ยนอะไร"
+[ -n "$prev_id" ] || die "ไม่มี release ก่อนหน้าที่มี .release-ok (เคยตอบ 200) เก็บไว้ ย้อนกลับไม่ได้ ไม่ได้เปลี่ยนอะไร"
 
 ln -sfn "releases/$prev_id" "$root/current.tmp"
 mv -T "$root/current.tmp" "$root/current"

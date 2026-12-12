@@ -158,6 +158,7 @@ check ".env ใน release เป็น symlink ไป shared/.env" test "$(read
 check "พิมพ์บรรทัด build พร้อม 117 MB (anon ของ memory.stat ไม่นับ cache)" grep -Eq '^build: [0-9]+ วินาที หน่วยความจำสูงสุด 117 MB \(ไม่นับ cache ของไฟล์\)$' /work/o1
 check "build และ npm ci รันด้วย oom_score_adj 1000 (choom)" contains "$calls" "oom_score_adj=1000"
 check "ลบ .next/cache หลัง build" test ! -e "$root/releases/$id1/.next/cache"
+check "ลบ .next/cache ผ่าน mb (เทียบกับ prebuilt ที่ไม่รันขั้นนี้)" contains "$calls" "rm -rf .next/cache"
 check "ไม่ลบ .next/BUILD_ID" test -e "$root/releases/$id1/.next/BUILD_ID"
 check "release ที่สำเร็จมี .release-ok" test -f "$root/releases/$id1/.release-ok"
 check "build ใช้ MemoryMax=1800M" contains "$calls" "MemoryMax=1800M"
@@ -364,12 +365,15 @@ rm -f /work/tampered-ran
 
 # A fake built release like deploy/local/build-release.sh makes: the real deploy/ files, node_modules with
 # .bin/next (which must never run here), .next/BUILD_ID and .release-info; members at the archive root, no ./
-make_built() { # make_built <id> [no-info|bad-id|bad-sha|bad-node|no-build-id|no-next] -> prints the tarball path
+# It also carries .next/cache/keep (build-release.sh removes .next/cache; here it shows that release.sh never runs
+# the source mode's rm -rf .next/cache). with-ok: the package carries a .release-ok, which release.sh must drop.
+make_built() { # make_built <id> [no-info|bad-id|bad-sha|bad-node|no-build-id|no-next|with-ok] -> prints the tarball path
   local id="$1" variant="${2:-}" p info_id info_sha info_node
   p="/work/built-$id"
   info_id="$id" info_sha="${id##*-}0123456789abcdef0123456789abcdef0" info_node=v26.14.0
   rm -rf "$p"
-  mkdir -p "$p/.next" "$p/node_modules/.bin" "$p/node_modules/fake-dep"
+  mkdir -p "$p/.next/cache" "$p/node_modules/.bin" "$p/node_modules/fake-dep"
+  echo keep > "$p/.next/cache/keep"
   cp -R /deploy "$p/deploy"
   rm -rf "$p/deploy/test/fixtures"
   echo '{"name":"fake"}' > "$p/package.json"
@@ -383,6 +387,7 @@ make_built() { # make_built <id> [no-info|bad-id|bad-sha|bad-node|no-build-id|no
     bad-node) info_node=v24.11.0 ;;
     no-build-id) rm "$p/.next/BUILD_ID" ;;
     no-next) rm "$p/node_modules/.bin/next" ;;
+    with-ok) touch "$p/.release-ok" ;;
   esac
   if [ "$variant" != no-info ]; then
     printf 'id=%s\nsha=%s\nnode=%s\nbuilt=2026-12-01T10:00:00+07:00\n' "$info_id" "$info_sha" "$info_node" > "$p/.release-info"
@@ -413,6 +418,7 @@ expect_rc 0 "prebuilt --first ออกด้วย 0" /work/p1
 check "current ชี้ releases/<id จากชื่อแพ็กเกจ>" test "$(readlink "$root/current")" = "releases/$idp1"
 check "ไม่รัน npm ci" bash -c "! grep -q '^npm ci' $calls"
 check "ไม่รัน next build" bash -c "! grep -q next-invoked $calls && ! grep -q '^build' /work/p1"
+check "ไม่รัน rm -rf .next/cache (ขั้นของ source mode)" bash -c "! grep -q 'rm -rf .next/cache' $calls && test -f $root/releases/$idp1/.next/cache/keep"
 check "ตรวจ Node ผ่าน mb (node -v)" bash -c "grep -q '^systemd-run .* node -v$' $calls && grep -qx 'node -v' $calls"
 check "ลำดับ: check:env, backup, migrate, สลับ, start" in_order "$calls" 'npm run check:env' 'pg_dump' 'npm run migrate' 'systemctl restart menubook'
 check "ไม่รัน check:site เมื่อ --first" bash -c "! grep -q 'check:site' $calls"
@@ -430,7 +436,10 @@ check "ไม่ใช้ไฟล์ที่ถูกแก้ใน release: 
 check "สคริปต์ที่ถูกแก้ไม่ถูกรัน" test ! -e /work/tampered-ran
 check "release ถูกแก้จริง (การทดสอบมีผล)" grep -q tampered-ran "$root/releases/$idp1/deploy/bin/menubook-backup.sh"
 
-echo "--- prebuilt second release (not --first)"
+echo "--- prebuilt second release (not --first), over a staging folder left by a killed run"
+# release.sh killed with SIGKILL leaves .staging/<id>; a re-run of the same package must not stop at it
+mkdir -p "$root/.staging/$idp2/node_modules"
+echo stale > "$root/.staging/$idp2/stale-file"
 : > "$calls"
 run /work/p2 "${rel[@]}" "$p2"
 expect_rc 0 "prebuilt release ที่สองออกด้วย 0" /work/p2
@@ -439,7 +448,9 @@ check "ไม่รัน npm ci และ next build" bash -c "! grep -q '^npm 
 check "ลำดับ: check:env, backup, migrate, สลับ, start, check:site" in_order "$calls" 'npm run check:env' 'pg_dump' 'npm run migrate' 'systemctl restart menubook' 'npm run check:site -- --base http://127.0.0.1:3000 --legacy /legacy-fake'
 check "มี .release-ok" test -f "$root/releases/$idp2/.release-ok"
 check "เก็บสอง release" test "$(count)" -eq 2
-check "บอก release ก่อนหน้าและคำสั่งย้อนกลับ" bash -c "grep -q 'release ก่อนหน้าที่เก็บไว้: $idp1' /work/p2 && grep -q rollback.sh /work/p2"
+check "บอก release ก่อนหน้าและคำสั่งย้อนกลับ" bash -c "grep -q 'release ก่อนหน้าที่เก็บไว้: $idp1' /work/p2 && grep -q 'ย้อนกลับด้วย: sudo $root/bin/rollback.sh' /work/p2"
+check "staging ว่าง" staging_empty
+check "ไฟล์ใน staging ที่ค้างไม่เข้า release" test ! -e "$root/releases/$idp2/stale-file"
 
 echo "--- prebuilt refusals: nothing changes, nothing is left behind"
 refuse_case() { # refuse_case <description> <tarball> <message fragment>
@@ -496,6 +507,38 @@ check "TERM: ไม่มีโฟลเดอร์ release ที่ทำค�
 check "TERM: staging ว่าง" staging_empty
 check "TERM: บอกว่าล้มก่อนสลับและถูกสั่งหยุด" bash -c "grep -q 'ไม่ได้สลับ' /work/psig && grep -q 'ถูกสั่งหยุดกลางคัน' /work/psig"
 check "TERM: lock ว่างหลังออก" test "$lock_free" -eq 1
+
+echo "--- prebuilt: a .release-ok inside the package is not trusted"
+idk=20261201-140000-eee0001
+p_ok="$(make_built "$idk" with-ok)"
+echo 503 > /ctl/health-status
+run /work/pok "${rel[@]}" "$p_ok"
+echo 200 > /ctl/health-status
+expect_rc 2 "แพ็กเกจที่มี .release-ok แต่ไม่ผ่าน health: ออกด้วย 2" /work/pok
+check "แพ็กเกจมี .release-ok จริง (การทดสอบมีผล)" bash -c "tar -tzf $p_ok | grep -qx .release-ok"
+check ".release-ok ที่มากับแพ็กเกจถูกลบ" test ! -e "$root/releases/$idk/.release-ok"
+check "ล้มหลังสลับ: บอกคำสั่งย้อนกลับและ release ที่จะกลับไป" contains /work/pok "ย้อนกลับด้วย: sudo $root/bin/rollback.sh (กลับไป release $idp2)"
+
+echo "--- prebuilt: the previous release has no .release-ok"
+idn=20261201-150000-fff0001
+run /work/pnext "${rel[@]}" "$(make_built "$idn")"
+expect_rc 0 "release ต่อจาก release ที่ไม่มี .release-ok ออกด้วย 0" /work/pnext
+check "ไม่บอกคำสั่งย้อนกลับ" bash -c "! grep -q 'ย้อนกลับด้วย' /work/pnext"
+check "บอกว่าย้อนกลับไป release ก่อนหน้าไม่ได้" contains /work/pnext "release ก่อนหน้า $idk ไม่มี .release-ok"
+run /work/prb bash /deploy/bin/rollback.sh
+expect_rc 1 "rollback ไม่ย้อนไป release ที่ไม่มี .release-ok ออกด้วย 1" /work/prb
+check "rollback: current ไม่เปลี่ยน" test "$(readlink "$root/current")" = "releases/$idn"
+check "rollback บอกว่าไม่มี release ที่มี .release-ok" contains /work/prb "ไม่มี release ก่อนหน้าที่มี .release-ok"
+
+echo "--- prebuilt: failure after the switch with no release to go back to"
+rm "$root/releases/$idn/.release-ok"
+echo 503 > /ctl/health-status
+run /work/plast "${rel[@]}" "$(make_built 20261201-160000-aab0001)"
+echo 200 > /ctl/health-status
+expect_rc 2 "ล้มหลังสลับ ไม่มี release ที่มี .release-ok: ออกด้วย 2" /work/plast
+check "ไม่บอกคำสั่งย้อนกลับ" bash -c "! grep -q 'ย้อนกลับด้วย' /work/plast"
+check "บอกว่าไม่มี release ให้ย้อนกลับ" contains /work/plast "ไม่มี release อื่นที่มี .release-ok"
+
 check "prebuilt: shared/.env ไม่เปลี่ยน (sha256sum)" test "$env_sum" = "$(sha256sum "$root/shared/.env")"
 
 [ "$fails" -eq 0 ] || { echo "ล้ม $fails รายการ"; exit 1; }

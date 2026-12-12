@@ -10,9 +10,10 @@
 # node_modules/.bin/next.
 # Usage: release.sh [--first] <path>/<package>   (as root)
 # Exit 0: done. Exit 1: failed before the switch (the running release was not touched, the half-made release
-# folder was removed). Exit 2: failed after the switch (the rollback command is printed).
+# folder was removed). Exit 2: failed after the switch (the rollback command is printed when there is a release
+# with .release-ok to go back to).
 # Stopped by a hangup (dropped connection), Ctrl+C or TERM: the same cleanup and exit 1 or 2. Only SIGKILL or a power
-# loss can leave a half-made release folder behind.
+# loss can leave a half-made release folder behind (and a staging folder, which a re-run of the same id replaces).
 # A release that answered the health check gets a .release-ok marker; rollback.sh only goes back to those.
 # Env: BUILD_MEMORY_MAX (source mode, default 1800M), LEGACY_DIR (default /var/www/menubook.example.com),
 #      HEALTH_TIMEOUT (seconds, default 90), MIN_FREE_MB (default 4301 = 4.2 GB).
@@ -68,10 +69,14 @@ on_exit() {
   esac
   if [ "$switched" -eq 1 ]; then
     echo "ล้มหลังสลับแล้ว (ขั้น: $step) current ชี้ไปที่ release $id แล้ว" >&2
-    if [ -n "$prev_id" ]; then
-      echo "ย้อนกลับด้วย: sudo $root/bin/rollback.sh" >&2
-    else
+    local target
+    target="$(rollback_target)"
+    if [ -z "$prev_id" ]; then
       echo "นี่เป็น release แรก ไม่มี release ก่อนหน้าให้ย้อนกลับ ดู log: journalctl -u menubook -n 100 --no-pager" >&2
+    elif [ -n "$target" ]; then
+      echo "ย้อนกลับด้วย: sudo $root/bin/rollback.sh (กลับไป release $target)" >&2
+    else
+      echo "ไม่มี release อื่นที่มี .release-ok (เคยตอบ 200) rollback.sh จึงย้อนกลับไม่ได้ ดู log: journalctl -u menubook -n 100 --no-pager" >&2
     fi
     echo "ถ้า migration ของ release นี้เปลี่ยนฐานข้อมูลแล้ว ฐานข้อมูลก่อน migrate อยู่ใน dump $dump_path" >&2
     exit 2
@@ -97,6 +102,18 @@ trap 'exit 143' TERM
 die() {
   echo "$*" >&2
   exit 1
+}
+
+# The release rollback.sh would go back to, by its own rule: the newest release other than $id with .release-ok
+rollback_target() {
+  local d n target=''
+  for d in "$root"/releases/*/; do
+    n="$(basename "$d")"
+    if [ "$n" != "$id" ] && [ -f "$d.release-ok" ]; then
+      target="$n"
+    fi
+  done
+  echo "$target"
 }
 
 # Everything root runs or installs comes from $stage (extracted by root, never touched by menubook),
@@ -239,6 +256,9 @@ main() {
   install -d -m 0700 -o root -g root "$root/.staging"
   install -d -m 0700 -o menubook -g menubook "$root/home"
   stage="$root/.staging/$id"
+  # A folder of the same id left by a release.sh killed with SIGKILL (a re-run of the same package); the lock is
+  # ours, so no other run uses it
+  rm -rf "$stage"
   mkdir -m 0700 "$stage"
   tar -xzf "$tarball" -C "$stage" --no-same-owner
   # Only this script writes the marker that rollback.sh trusts
@@ -339,8 +359,10 @@ main() {
   echo "เสร็จแล้ว: release $id ทำงานอยู่"
   echo "release ก่อนหน้าที่เก็บไว้: ${prev_id:-ไม่มี}"
   echo "dump ก่อน migrate: $dump_path"
-  if [ -n "$prev_id" ]; then
+  if [ -n "$(rollback_target)" ]; then
     echo "ย้อนกลับด้วย: sudo $root/bin/rollback.sh"
+  elif [ -n "$prev_id" ]; then
+    echo "release ก่อนหน้า $prev_id ไม่มี .release-ok (ไม่เคยตอบ 200) rollback.sh จึงย้อนกลับไปไม่ได้"
   fi
 }
 
