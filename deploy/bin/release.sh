@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
-# Installs a new release from a git-archive tarball, switches to it and checks it.
-# Usage: release.sh [--first] <path>/menubook-<sha7>.tar.gz   (as root)
+# Installs a new release, switches to it and checks it. The file name picks the mode:
+#   menubook-<sha7>.tar.gz                           source mode: a git-archive tarball, installed (npm ci) and
+#                                                    built (next build) on this machine; id = <now>-<sha7>
+#   menubook-<yyyymmdd>-<HHMMSS>-<sha7>-built.tar.gz prebuilt mode: a release built elsewhere by
+#                                                    deploy/local/build-release.sh at this machine's release path;
+#                                                    id = the name's <yyyymmdd>-<HHMMSS>-<sha7>; no npm ci, no build
+# Prebuilt mode refuses (exit 1, nothing changed) a package whose release folder already exists, whose
+# .release-info does not match its name or the Node that mb runs, or that lacks .next/BUILD_ID or
+# node_modules/.bin/next.
+# Usage: release.sh [--first] <path>/<package>   (as root)
 # Exit 0: done. Exit 1: failed before the switch (the running release was not touched, the half-made release
 # folder was removed). Exit 2: failed after the switch (the rollback command is printed).
 # Stopped by a hangup (dropped connection), Ctrl+C or TERM: the same cleanup and exit 1 or 2. Only SIGKILL or a power
 # loss can leave a half-made release folder behind.
-# Env: BUILD_MEMORY_MAX (default 1800M), LEGACY_DIR (default /var/www/menubook.example.com),
+# A release that answered the health check gets a .release-ok marker; rollback.sh only goes back to those.
+# Env: BUILD_MEMORY_MAX (source mode, default 1800M), LEGACY_DIR (default /var/www/menubook.example.com),
 #      HEALTH_TIMEOUT (seconds, default 90), MIN_FREE_MB (default 4301 = 4.2 GB).
 #      Tests only: MENUBOOK_ROOT, MENUBOOK_SYSTEMD_DIR, MB_CGROUP_FS.
 set -euo pipefail
@@ -155,20 +164,50 @@ build() {
   return "$rc"
 }
 
+# Prebuilt mode: checks the package extracted in $stage against its name and this machine. Nothing outside
+# $stage has been touched yet.
+check_package() {
+  local info="$stage/.release-info" info_id info_sha info_node info_built node_here f
+  [ -f "$info" ] || die "แพ็กเกจไม่มีไฟล์ .release-info จึงไม่ใช่แพ็กเกจจาก deploy/local/build-release.sh ให้ทำแพ็กเกจใหม่"
+  info_id="$(sed -n 's/^id=//p' "$info" | head -n 1)"
+  info_sha="$(sed -n 's/^sha=//p' "$info" | head -n 1)"
+  info_node="$(sed -n 's/^node=//p' "$info" | head -n 1)"
+  info_built="$(sed -n 's/^built=//p' "$info" | head -n 1)"
+  [ "$info_id" = "$id" ] ||
+    die "id ใน .release-info ($info_id) ไม่ตรงกับชื่อไฟล์ ($id) ห้ามเปลี่ยนชื่อไฟล์แพ็กเกจ ใช้ชื่อเดิมที่ build-release.sh ตั้ง"
+  [[ "$info_sha" == "$sha"* ]] ||
+    die "sha ใน .release-info ($info_sha) ไม่ตรงกับ sha ในชื่อไฟล์ ($sha) ห้ามเปลี่ยนชื่อไฟล์แพ็กเกจ ใช้ชื่อเดิมที่ build-release.sh ตั้ง"
+  # The package must have been built with the Node that runs it here (mb and menubook.service use the same one).
+  # home/ is menubook's own folder: the release folder does not exist yet.
+  node_here="$(MB_RELEASE_DIR="$root/home" mbx exec node -v)" ||
+    die "เรียก node ผ่าน mb ไม่ได้ ตรวจว่าติดตั้ง Node ที่ /opt/node/v26.14.0 แล้ว (docs/deploy-vm.md ข้อ 3.3)"
+  [ "$info_node" = "$node_here" ] ||
+    die "แพ็กเกจ build ด้วย Node $info_node แต่ mb บนเครื่องนี้ใช้ Node $node_here ต้องเป็นรุ่นเดียวกัน หยุดและติดต่อผู้พัฒนา"
+  for f in .next/BUILD_ID node_modules/.bin/next; do
+    [ -e "$stage/$f" ] || die "แพ็กเกจไม่ครบ: ไม่มี $f ให้ทำแพ็กเกจใหม่ด้วย deploy/local/build-release.sh"
+  done
+  echo "ตรวจแพ็กเกจแล้ว: commit $info_sha build เมื่อ $info_built ด้วย Node $info_node (ไม่ต้อง npm ci และ build บนเครื่องนี้)"
+}
+
 main() {
   if [ "${1:-}" = "--first" ]; then
     first=1
     shift
   fi
-  [ $# -eq 1 ] || die "ใช้: release.sh [--first] <path>/menubook-<sha7>.tar.gz"
-  local tarball="$1" base sha
+  [ $# -eq 1 ] || die "ใช้: release.sh [--first] <path>/menubook-<sha7>.tar.gz หรือ <path>/menubook-<yyyymmdd>-<HHMMSS>-<sha7>-built.tar.gz"
+  local tarball="$1" base sha mode new_id=''
 
   step='ตรวจก่อนเริ่ม'
   [ "$(id -u)" -eq 0 ] || die "ต้องรันเป็น root (ใช้ sudo)"
   [ -f "$tarball" ] || die "ไม่พบไฟล์ $tarball"
   base="$(basename "$tarball")"
-  [[ "$base" =~ ^menubook-([0-9a-f]{7})\.tar\.gz$ ]] || die "ชื่อไฟล์ต้องเป็นรูปแบบ menubook-<sha7>.tar.gz (ได้ $base)"
-  sha="${BASH_REMATCH[1]}"
+  if [[ "$base" =~ ^menubook-([0-9a-f]{7})\.tar\.gz$ ]]; then
+    mode=source sha="${BASH_REMATCH[1]}"
+  elif [[ "$base" =~ ^menubook-([0-9]{8}-[0-9]{6}-([0-9a-f]{7}))-built\.tar\.gz$ ]]; then
+    mode=prebuilt new_id="${BASH_REMATCH[1]}" sha="${BASH_REMATCH[2]}"
+  else
+    die "ชื่อไฟล์ต้องเป็นรูปแบบ menubook-<sha7>.tar.gz หรือ menubook-<yyyymmdd>-<HHMMSS>-<sha7>-built.tar.gz (ได้ $base)"
+  fi
   [ -f "$root/shared/.env" ] || die "ไม่พบ $root/shared/.env ให้รัน init-env.sh ก่อน"
   local free_mb
   free_mb="$(df -Pm / | awk 'NR==2 {print $4}')"
@@ -180,7 +219,16 @@ main() {
   if [ -L "$root/current" ]; then
     prev_id="$(basename "$(readlink "$root/current")")"
   fi
-  id="$(date +%Y%m%d-%H%M%S)-$sha"
+  if [ "$mode" = prebuilt ]; then
+    # Checked before id and rel are set: on a failure on_exit removes $rel (and reads current against $id), and
+    # this folder is not one this run made
+    if [ -e "$root/releases/$new_id" ] || [ -L "$root/releases/$new_id" ]; then
+      die "มี release $new_id อยู่แล้วใน $root/releases (แพ็กเกจนี้เคยติดตั้งแล้ว) ไม่ได้เปลี่ยนอะไร ถ้าต้องการติดตั้งซ้ำ ให้ทำแพ็กเกจใหม่ (build ใหม่ได้ id ใหม่)"
+    fi
+  else
+    new_id="$(date +%Y%m%d-%H%M%S)-$sha"
+  fi
+  id="$new_id"
   rel="$root/releases/$id"
 
   step='แตกไฟล์'
@@ -193,21 +241,36 @@ main() {
   stage="$root/.staging/$id"
   mkdir -m 0700 "$stage"
   tar -xzf "$tarball" -C "$stage" --no-same-owner
-  mkdir "$rel"
-  cp -a "$stage/." "$rel/"
+  # Only this script writes the marker that rollback.sh trusts
+  rm -f "$stage/.release-ok"
+  if [ "$mode" = prebuilt ]; then
+    step='ตรวจแพ็กเกจ'
+    check_package
+    step='แตกไฟล์'
+    # One unpacked copy, not two: everything but deploy/ moves (same filesystem) into the release folder.
+    # deploy/, which root runs and installs from, stays in the root-only staging folder; the release gets a copy.
+    mkdir "$rel"
+    find "$stage" -mindepth 1 -maxdepth 1 ! -name deploy -exec mv -t "$rel" -- {} +
+    cp -a "$stage/deploy" "$rel/deploy"
+  else
+    mkdir "$rel"
+    cp -a "$stage/." "$rel/"
+  fi
   chown -R menubook:menubook "$rel"
   ln -sfn "$root/shared/.env" "$rel/.env"
   chown -h menubook:menubook "$rel/.env"
   export MB_RELEASE_DIR="$rel"
 
-  step='npm ci'
-  echo "ติดตั้งแพ็กเกจ (npm ci)"
-  mbx --memory 1500M exec npm ci --no-audit --no-fund
+  if [ "$mode" = source ]; then
+    step='npm ci'
+    echo "ติดตั้งแพ็กเกจ (npm ci)"
+    mbx --memory 1500M exec npm ci --no-audit --no-fund
 
-  step='build'
-  echo "build (จำกัดหน่วยความจำ $build_memory)"
-  build
-  mbx exec rm -rf .next/cache
+    step='build'
+    echo "build (จำกัดหน่วยความจำ $build_memory)"
+    build
+    mbx exec rm -rf .next/cache
+  fi
 
   step='check:env'
   mbx exec npm run check:env
@@ -254,6 +317,9 @@ main() {
     journalctl -u menubook -n 30 --no-pager 2> /dev/null || true
     die "app ไม่ตอบ 200 ภายใน $health_timeout วินาที"
   fi
+  # rollback.sh only goes back to a release that got this far. Written as menubook: the release folder is
+  # menubook's, and root never writes into it once the app runs there.
+  mbx exec touch .release-ok
 
   if [ "$first" -eq 0 ]; then
     step='check:site'

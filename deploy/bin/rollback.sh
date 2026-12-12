@@ -36,12 +36,14 @@ exec 9> /run/menubook-release.lock
 flock -n 9 || die "มี release.sh หรือ rollback.sh อีกตัวกำลังทำงานอยู่"
 
 cur_id="$(basename "$(readlink "$root/current")")"
-# The newest other release whose build finished (.next/BUILD_ID): a folder that a killed release.sh left
-# half-made has none. The glob is sorted, and release names start with their date and time.
+# The newest other release that release.sh completed up to a 200 from the health check (.release-ok). A folder
+# that a killed release.sh left half-made has none; .next/BUILD_ID would not prove it (a prebuilt package always
+# carries one, and next build writes it before the build finishes). The glob is sorted, and release names start
+# with their date and time.
 prev_id=''
 for d in "$root"/releases/*/; do
   n="$(basename "$d")"
-  if [ "$n" != "$cur_id" ] && [ -f "$d.next/BUILD_ID" ]; then
+  if [ "$n" != "$cur_id" ] && [ -f "$d.release-ok" ]; then
     prev_id="$n"
   fi
 done

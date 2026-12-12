@@ -79,23 +79,32 @@ stub curl 'echo "curl $*" >> /work/calls.log
 cat /ctl/health-status 2>/dev/null || echo 200'
 # shellcheck disable=SC2016
 stub npm 'echo "npm $*" >> /work/calls.log
+# a compromised dependency: tamper with what root might run or install from the release folder
+tamper() {
+  for f in deploy/bin/menubook-backup.sh deploy/bin/mb deploy/systemd/menubook.service; do
+    echo "touch /work/tampered-ran" >> "$f"
+  done
+}
 case "$*" in
   "ci "*) echo "home=$HOME" >> /work/calls.log
           echo "oom_score_adj=$(cat /proc/self/oom_score_adj)" >> /work/calls.log
-          # a compromised dependency: tamper with what root might run or install from the release folder
-          for f in deploy/bin/menubook-backup.sh deploy/bin/mb deploy/systemd/menubook.service; do
-            echo "touch /work/tampered-ran" >> "$f"
-          done
+          tamper
           [ -e /ctl/fail-npm-ci ] && exit 1
           mkdir -p node_modules/.bin
           # with /ctl/slow-build the build says it started and then takes long, for the signal cases
           printf "#!/bin/sh\nif [ -e /ctl/slow-build ]; then echo next-started >> /work/calls.log; sleep 60; fi\nsleep 2\nmkdir -p .next/cache\necho x > .next/cache/c\necho id > .next/BUILD_ID\n" > node_modules/.bin/next
           chmod 755 node_modules/.bin/next ;;
+  "run check:env") tamper ;;
   "run create-admin"*) echo "child-env-admin=$ADMIN_PASSWORD" >> /work/calls.log ;;
-  "run migrate") [ -e /ctl/fail-migrate ] && exit 1 ;;
+  "run migrate") if [ -e /ctl/slow-migrate ]; then echo migrate-started >> /work/calls.log; sleep 5; fi
+                 [ -e /ctl/fail-migrate ] && exit 1 ;;
   "run check:site"*) [ -e /ctl/fail-site ] && exit 1 ;;
 esac
 exit 0'
+# Node as mb runs it (the VM has /opt/node/v26.14.0); /ctl/node-version plays another Node
+# shellcheck disable=SC2016
+stub node 'echo "node $*" >> /work/calls.log
+if [ "$1" = -v ]; then cat /ctl/node-version 2> /dev/null || echo v26.14.0; fi'
 mkdir -p /ctl
 rm -f /ctl/*
 
@@ -149,6 +158,7 @@ check "พิมพ์บรรทัด build พร้อม 117 MB (anon ข�
 check "build และ npm ci รันด้วย oom_score_adj 1000 (choom)" contains "$calls" "oom_score_adj=1000"
 check "ลบ .next/cache หลัง build" test ! -e "$root/releases/$id1/.next/cache"
 check "ไม่ลบ .next/BUILD_ID" test -e "$root/releases/$id1/.next/BUILD_ID"
+check "release ที่สำเร็จมี .release-ok" test -f "$root/releases/$id1/.release-ok"
 check "build ใช้ MemoryMax=1800M" contains "$calls" "MemoryMax=1800M"
 check "npm ci ใช้ MemoryMax=1500M" contains "$calls" "MemoryMax=1500M"
 check "ไม่รัน check:site เมื่อ --first" bash -c "! grep -q 'check:site' $calls"
@@ -222,17 +232,20 @@ check "บอก path ของ dump ก่อน migrate" grep -Eq "^มี dum
 echo "--- failure in the backup names no dump"
 sleep 1
 touch /ctl/fail-dump
+: > "$calls"
 run /work/o4e "${rel[@]}" "$t4"
 rm -f /ctl/fail-dump
 expect_rc 1 "backup ล้ม ออกด้วย 1" /work/o4e
 check "current ยังชี้ที่เดิม (backup)" test "$(cur)" = "$before_cur"
 check "ไม่บอกชื่อ dump ที่ไม่ได้สร้าง" bash -c "grep -q 'ขั้น: สำรองฐานข้อมูล' /work/o4e && ! grep -q 'มี dump' /work/o4e"
-check "ไม่รัน migrate เมื่อ backup ล้ม" bash -c "! grep -q 'npm run migrate' <(sed -n '/ddddddd/,\$p' $calls)"
+check "backup ถูกเรียกจริง (การทดสอบมีผล)" grep -q 'pg_dump' "$calls"
+check "ไม่รัน migrate เมื่อ backup ล้ม" bash -c "! grep -q 'npm run migrate' $calls"
 
 echo "--- bad tarball name and missing file"
 cp "$t4" /work/other.tar.gz
 run /work/o4c "${rel[@]}" /work/other.tar.gz
 expect_rc 1 "ชื่อไฟล์ผิดรูปแบบ ออกด้วย 1" /dev/null
+check "ข้อความชื่อไฟล์ผิดบอกทั้งสองรูปแบบ" bash -c "grep -qF 'menubook-<sha7>.tar.gz' /work/o4c && grep -qF 'menubook-<yyyymmdd>-<HHMMSS>-<sha7>-built.tar.gz' /work/o4c"
 run /work/o4d "${rel[@]}" /work/menubook-0000000.tar.gz
 expect_rc 1 "ไม่มีไฟล์ ออกด้วย 1" /dev/null
 check "ไม่แตะ current" test "$(cur)" = "$before_cur"
@@ -297,11 +310,14 @@ id5="$(cur)"
 check "current ชี้ release ใหม่แล้ว" bash -c "[[ '$id5' == *-eeeeeee ]]"
 check "พิมพ์คำสั่งย้อนกลับ" contains /work/o5 "$root/bin/rollback.sh"
 check "บอกชื่อ dump pre-<id>" contains /work/o5 "pre-$id5"
+check "release ที่ไม่ผ่าน health ไม่มี .release-ok" test ! -e "$root/releases/$id5/.release-ok"
 
 echo "--- rollback.sh"
 echo 200 > /ctl/health-status
-# A newer folder without .next/BUILD_ID (left half-made by a release.sh killed with SIGKILL) is never a target
-mkdir -p "$root/releases/99991231-235959-9999999/node_modules"
+# A newer folder without .release-ok is never a target, even with a .next/BUILD_ID (a prebuilt package always has
+# one, and next build writes it before it finishes): left half-made by a release.sh killed with SIGKILL
+mkdir -p "$root/releases/99991231-235959-9999999/node_modules" "$root/releases/99991231-235959-9999999/.next"
+echo id > "$root/releases/99991231-235959-9999999/.next/BUILD_ID"
 : > "$calls"
 run /work/o6 bash /deploy/bin/rollback.sh
 expect_rc 0 "rollback ออกด้วย 0" /work/o6
@@ -312,7 +328,7 @@ check "rollback บอก path ของไฟล์ dump" grep -q "menubook_pro
 check "rollback รัน check:site" grep -q 'npm run check:site -- --base http://127.0.0.1:3000 --legacy /legacy-fake' "$calls"
 rm -rf "$root/releases/$id5" "$root/releases/$id2"
 run /work/o7 bash /deploy/bin/rollback.sh
-expect_rc 1 "rollback ไม่มี release อื่น (มีแต่โฟลเดอร์ที่ไม่มี BUILD_ID) ออกด้วย 1" /dev/null
+expect_rc 1 "rollback ไม่มี release อื่น (มีแต่โฟลเดอร์ที่ไม่มี .release-ok) ออกด้วย 1" /dev/null
 check "ไม่เปลี่ยน current" test "$(cur)" = "$id3"
 rm -rf "$root/releases/99991231-235959-9999999"
 
@@ -334,6 +350,150 @@ check "shared/.env ไม่เปลี่ยน (sha256sum)" test "$env_sum" =
 check "shared/media ไม่เปลี่ยน" test "$media_sum" = "$(cd "$root/shared/media" && find . -type f -exec sha256sum {} + | sort)"
 secret="$(grep -m1 ^PAYLOAD_SECRET= "$root/shared/.env" | cut -d= -f2)"
 check "ไม่พิมพ์ค่าใน .env" bash -c '! grep -qF "$1" /work/o1 /work/o2 /work/o3 /work/o4 /work/o5 /work/o6' _ "$secret"
+
+echo "--- prebuilt packages (built on the developer's machine): a fresh tree"
+root="$(mktemp -d /work/rootp.XXXXXX)"
+chmod 755 "$root"
+export MENUBOOK_ROOT="$root" MENUBOOK_SYSTEMD_DIR="$root/etc-systemd"
+mkdir -p "$MENUBOOK_SYSTEMD_DIR"
+bash /deploy/bin/init-env.sh > /dev/null
+env_sum="$(sha256sum "$root/shared/.env")"
+rm -f /work/tampered-ran
+
+# A fake built release like deploy/local/build-release.sh makes: the real deploy/ files, node_modules with
+# .bin/next (which must never run here), .next/BUILD_ID and .release-info; members at the archive root, no ./
+make_built() { # make_built <id> [no-info|bad-id|bad-sha|bad-node|no-build-id|no-next] -> prints the tarball path
+  local id="$1" variant="${2:-}" p info_id info_sha info_node
+  p="/work/built-$id"
+  info_id="$id" info_sha="${id##*-}0123456789abcdef0123456789abcdef0" info_node=v26.14.0
+  rm -rf "$p"
+  mkdir -p "$p/.next" "$p/node_modules/.bin" "$p/node_modules/fake-dep"
+  cp -R /deploy "$p/deploy"
+  rm -rf "$p/deploy/test/fixtures"
+  echo '{"name":"fake"}' > "$p/package.json"
+  echo dep > "$p/node_modules/fake-dep/index.js"
+  echo id > "$p/.next/BUILD_ID"
+  printf '#!/bin/sh\necho next-invoked >> /work/calls.log\n' > "$p/node_modules/.bin/next"
+  chmod 755 "$p/node_modules/.bin/next"
+  case "$variant" in
+    bad-id) info_id="20000101-000000-${id##*-}" ;;
+    bad-sha) info_sha="fffffff0123456789abcdef0123456789abcdef0" ;;
+    bad-node) info_node=v24.11.0 ;;
+    no-build-id) rm "$p/.next/BUILD_ID" ;;
+    no-next) rm "$p/node_modules/.bin/next" ;;
+  esac
+  if [ "$variant" != no-info ]; then
+    printf 'id=%s\nsha=%s\nnode=%s\nbuilt=2026-12-01T10:00:00+07:00\n' "$info_id" "$info_sha" "$info_node" > "$p/.release-info"
+  fi
+  (cd "$p" && find . -mindepth 1 -maxdepth 1 -printf '%P\n' | tar -czf "/work/menubook-$id-built.tar.gz" -T -)
+  echo "/work/menubook-$id-built.tar.gz"
+}
+staging_empty() { [ -z "$(ls -A "$root/.staging")" ]; }
+in_order() { # in_order <log> <fixed string>...: each string first appears after the previous one
+  local log="$1" last=0 n
+  shift
+  for s in "$@"; do
+    n="$(grep -nF -- "$s" "$log" | head -n 1 | cut -d: -f1)"
+    [ -n "$n" ] && [ "$n" -gt "$last" ] || return 1
+    last="$n"
+  done
+}
+
+idp1=20261201-100000-aaaa111
+idp2=20261201-110000-bbbb222
+p1="$(make_built "$idp1")"
+p2="$(make_built "$idp2")"
+
+echo "--- prebuilt --first on an empty tree"
+: > "$calls"
+run /work/p1 "${rel[@]}" --first "$p1"
+expect_rc 0 "prebuilt --first ออกด้วย 0" /work/p1
+check "current ชี้ releases/<id จากชื่อแพ็กเกจ>" test "$(readlink "$root/current")" = "releases/$idp1"
+check "ไม่รัน npm ci" bash -c "! grep -q '^npm ci' $calls"
+check "ไม่รัน next build" bash -c "! grep -q next-invoked $calls && ! grep -q '^build' /work/p1"
+check "ตรวจ Node ผ่าน mb (node -v)" bash -c "grep -q '^systemd-run .* node -v$' $calls && grep -qx 'node -v' $calls"
+check "ลำดับ: check:env, backup, migrate, สลับ, start" in_order "$calls" 'npm run check:env' 'pg_dump' 'npm run migrate' 'systemctl restart menubook'
+check "ไม่รัน check:site เมื่อ --first" bash -c "! grep -q 'check:site' $calls"
+check "ไฟล์ของแพ็กเกจอยู่ใน release" test -f "$root/releases/$idp1/node_modules/fake-dep/index.js" -a -f "$root/releases/$idp1/.next/BUILD_ID" -a -f "$root/releases/$idp1/.release-info" -a -x "$root/releases/$idp1/node_modules/.bin/next"
+check "release มี deploy/ ของตัวเอง" test -f "$root/releases/$idp1/deploy/bin/release.sh"
+check "release เป็นของ menubook" test "$(stat -c %U "$root/releases/$idp1/node_modules/fake-dep/index.js")" = menubook
+check ".env ใน release เป็น symlink ไป shared/.env" test "$(readlink "$root/releases/$idp1/.env")" = "$root/shared/.env"
+check "release ที่สำเร็จมี .release-ok" test -f "$root/releases/$idp1/.release-ok"
+check "staging ว่าง" staging_empty
+check "ติดตั้ง unit และสคริปต์" test -f "$MENUBOOK_SYSTEMD_DIR/menubook.service" -a -x "$root/bin/mb" -a -x "$root/bin/rollback.sh"
+check "ไม่ใช้ไฟล์ที่ถูกแก้ใน release: backup ที่ติดตั้งเหมือนต้นฉบับ" cmp -s /deploy/bin/menubook-backup.sh "$root/bin/menubook-backup.sh"
+check "ไม่ใช้ไฟล์ที่ถูกแก้ใน release: mb ที่ติดตั้งเหมือนต้นฉบับ" cmp -s /deploy/bin/mb "$root/bin/mb"
+check "ไม่ใช้ไฟล์ที่ถูกแก้ใน release: unit ที่ติดตั้งเหมือนต้นฉบับ" cmp -s /deploy/systemd/menubook.service "$MENUBOOK_SYSTEMD_DIR/menubook.service"
+check "สคริปต์ที่ถูกแก้ไม่ถูกรัน" test ! -e /work/tampered-ran
+check "release ถูกแก้จริง (การทดสอบมีผล)" grep -q tampered-ran "$root/releases/$idp1/deploy/bin/menubook-backup.sh"
+
+echo "--- prebuilt second release (not --first)"
+: > "$calls"
+run /work/p2 "${rel[@]}" "$p2"
+expect_rc 0 "prebuilt release ที่สองออกด้วย 0" /work/p2
+check "current ชี้ release ใหม่" test "$(readlink "$root/current")" = "releases/$idp2"
+check "ไม่รัน npm ci และ next build" bash -c "! grep -q '^npm ci' $calls && ! grep -q next-invoked $calls"
+check "ลำดับ: check:env, backup, migrate, สลับ, start, check:site" in_order "$calls" 'npm run check:env' 'pg_dump' 'npm run migrate' 'systemctl restart menubook' 'npm run check:site -- --base http://127.0.0.1:3000 --legacy /legacy-fake'
+check "มี .release-ok" test -f "$root/releases/$idp2/.release-ok"
+check "เก็บสอง release" test "$(count)" -eq 2
+check "บอก release ก่อนหน้าและคำสั่งย้อนกลับ" bash -c "grep -q 'release ก่อนหน้าที่เก็บไว้: $idp1' /work/p2 && grep -q rollback.sh /work/p2"
+
+echo "--- prebuilt refusals: nothing changes, nothing is left behind"
+refuse_case() { # refuse_case <description> <tarball> <message fragment>
+  local before_cur before_list
+  before_cur="$(cur)"
+  before_list="$(ls -A "$root/releases")"
+  : > "$calls"
+  run /work/pr "${rel[@]}" "$2"
+  expect_rc 1 "$1: ออกด้วย 1" /work/pr
+  check "$1: บอกเหตุผล" contains /work/pr "$3"
+  check "$1: current ไม่เปลี่ยน" test "$(cur)" = "$before_cur"
+  check "$1: releases/ เหมือนเดิม" test "$(ls -A "$root/releases")" = "$before_list"
+  check "$1: staging ว่าง" staging_empty
+  check "$1: ไม่สำรอง ไม่ migrate ไม่ restart" bash -c "! grep -qE 'pg_dump|npm run migrate|systemctl restart' $calls"
+  check "$1: ไม่บอกว่าล้มหลังสลับ" bash -c "! grep -q 'ล้มหลังสลับ' /work/pr && grep -q 'ไม่ได้สลับ' /work/pr"
+}
+echo sentinel > "$root/releases/$idp2/sentinel"
+chown menubook:menubook "$root/releases/$idp2/sentinel"
+refuse_case "ติดตั้งแพ็กเกจเดิมซ้ำ (release ที่ใช้อยู่)" "$p2" "มี release $idp2 อยู่แล้ว"
+check "โฟลเดอร์เดิมและไฟล์ข้างในยังอยู่" test -f "$root/releases/$idp2/sentinel" -a -f "$root/releases/$idp2/.release-ok" -a -f "$root/releases/$idp2/node_modules/fake-dep/index.js"
+refuse_case "ติดตั้งแพ็กเกจเดิมซ้ำ (release ก่อนหน้า)" "$p1" "มี release $idp1 อยู่แล้ว"
+check "โฟลเดอร์ก่อนหน้ายังอยู่ครบ" test -f "$root/releases/$idp1/.release-ok" -a -f "$root/releases/$idp1/node_modules/fake-dep/index.js"
+refuse_case "ไม่มี .release-info" "$(make_built 20261201-120001-ccc0001 no-info)" "ไม่มีไฟล์ .release-info"
+refuse_case "id ใน .release-info ไม่ตรงชื่อ" "$(make_built 20261201-120002-ccc0002 bad-id)" "id ใน .release-info"
+refuse_case "sha ใน .release-info ไม่ตรงชื่อ" "$(make_built 20261201-120003-ccc0003 bad-sha)" "sha ใน .release-info"
+refuse_case "Node ของแพ็กเกจไม่ตรงกับ mb" "$(make_built 20261201-120004-ccc0004 bad-node)" "Node v24.11.0"
+echo v26.15.0 > /ctl/node-version
+refuse_case "Node ของ mb ไม่ตรงกับแพ็กเกจ" "$(make_built 20261201-120005-ccc0005)" "v26.15.0"
+rm -f /ctl/node-version
+refuse_case "ไม่มี .next/BUILD_ID" "$(make_built 20261201-120006-ccc0006 no-build-id)" ".next/BUILD_ID"
+refuse_case "ไม่มี node_modules/.bin/next" "$(make_built 20261201-120007-ccc0007 no-next)" "node_modules/.bin/next"
+
+echo "--- prebuilt: TERM during migrate"
+p_sig="$(make_built 20261201-130000-ddd0001)"
+before_cur="$(cur)"
+: > "$calls"
+touch /ctl/slow-migrate
+bash /deploy/bin/release.sh "$p_sig" > /work/psig 2>&1 &
+pid=$!
+for i in $(seq 1 150); do
+  if grep -q migrate-started "$calls"; then break; fi
+  sleep 0.2
+done
+kill -s TERM "$pid" || true
+rc=0
+wait "$pid" || rc=$?
+rm -f /ctl/slow-migrate
+lock_free=1
+flock -n /run/menubook-release.lock true || lock_free=0
+check "TERM: migrate เริ่มก่อนส่งสัญญาณ (การทดสอบมีผล)" test "$i" -lt 150
+check "TERM: ออกด้วยรหัสที่ไม่ใช่ 0 (ได้ $rc)" test "$rc" -ne 0
+check "TERM: current ยังชี้ที่เดิม" test "$(cur)" = "$before_cur"
+check "TERM: ไม่มีโฟลเดอร์ release ที่ทำค้างเหลือ" test "$(count)" -eq 2 -a ! -e "$root/releases/20261201-130000-ddd0001"
+check "TERM: staging ว่าง" staging_empty
+check "TERM: บอกว่าล้มก่อนสลับและถูกสั่งหยุด" bash -c "grep -q 'ไม่ได้สลับ' /work/psig && grep -q 'ถูกสั่งหยุดกลางคัน' /work/psig"
+check "TERM: lock ว่างหลังออก" test "$lock_free" -eq 1
+check "prebuilt: shared/.env ไม่เปลี่ยน (sha256sum)" test "$env_sum" = "$(sha256sum "$root/shared/.env")"
 
 [ "$fails" -eq 0 ] || { echo "ล้ม $fails รายการ"; exit 1; }
 echo "ผ่านทั้งหมด"
