@@ -34,21 +34,44 @@ mkdir -p "$ctl" /work /fakecg/system.slice/fake.scope
 chmod 755 /work
 : > "$calls"
 chmod 666 "$calls"
-echo 123456789 > /fakecg/system.slice/fake.scope/memory.current # 117 MB
+# The build's memory: anon is 117 MB; file (page cache) and memory.current are large, and must not be counted
+printf 'anon 123456789\nfile 2000000000\n' > /fakecg/system.slice/fake.scope/memory.stat
+echo 2123456789 > /fakecg/system.slice/fake.scope/memory.current
 
 # ---- stub commands, first on PATH ----
 stub() { printf '#!/bin/bash\n%s\n' "$2" > "/usr/local/bin/$1"; chmod 755 "/usr/local/bin/$1"; }
+# A named scope (--unit=) records its pid, so the systemctl stub can stop it like systemd stops a scope
 # shellcheck disable=SC2016 # the stub bodies are meant to expand $* when they run
 stub systemd-run 'echo "systemd-run $*" >> /work/calls.log
+for a in "$@"; do case "$a" in --unit=*) echo $$ > "/work/scope-${a#--unit=}.pid" ;; esac; done
 while [ "$1" != "--" ]; do shift; done; shift; exec "$@"'
-# shellcheck disable=SC2016
-stub systemctl 'echo "systemctl $*" >> /work/calls.log
+cat > /usr/local/bin/systemctl <<'STUB'
+#!/bin/bash
+echo "systemctl $*" >> /work/calls.log
 if [ "$1" = show ]; then echo /system.slice/fake.scope; fi
 if [ "$1" = restart ] && [ -e /ctl/fail-restart ]; then exit 1; fi
-exit 0'
+if [ "$1" = stop ] && [ -f "/work/scope-${2%.scope}.pid" ]; then
+  # Like stopping a real scope: TERM every process in it (the recorded process and all its descendants),
+  # then wait until they are gone
+  tree() { local c; for c in $(awk -v p="$1" '$4 == p {print $1}' /proc/[0-9]*/stat 2> /dev/null); do tree "$c"; done; echo "$1"; }
+  pids="$(tree "$(cat "/work/scope-${2%.scope}.pid")")"
+  kill -TERM $pids 2> /dev/null
+  for _ in $(seq 1 50); do
+    alive=0
+    for p in $pids; do
+      s="$(cut -d' ' -f3 "/proc/$p/stat" 2> /dev/null)"
+      if [ -n "$s" ] && [ "$s" != Z ]; then alive=1; fi
+    done
+    [ "$alive" -eq 0 ] && break
+    sleep 0.1
+  done
+fi
+exit 0
+STUB
+chmod 755 /usr/local/bin/systemctl
 stub docker 'echo "docker $*" >> /work/calls.log
 case "$*" in
-  *pg_dump*) echo FAKEDUMP ;;
+  *pg_dump*) [ -e /ctl/fail-dump ] && exit 1; echo FAKEDUMP ;;
   *pg_restore*) cat > /dev/null; [ -e /ctl/fail-restore ] && exit 1 ;;
 esac
 exit 0'
@@ -58,13 +81,15 @@ cat /ctl/health-status 2>/dev/null || echo 200'
 stub npm 'echo "npm $*" >> /work/calls.log
 case "$*" in
   "ci "*) echo "home=$HOME" >> /work/calls.log
+          echo "oom_score_adj=$(cat /proc/self/oom_score_adj)" >> /work/calls.log
           # a compromised dependency: tamper with what root might run or install from the release folder
           for f in deploy/bin/menubook-backup.sh deploy/bin/mb deploy/systemd/menubook.service; do
             echo "touch /work/tampered-ran" >> "$f"
           done
           [ -e /ctl/fail-npm-ci ] && exit 1
           mkdir -p node_modules/.bin
-          printf "#!/bin/sh\nsleep 2\nmkdir -p .next/cache\necho x > .next/cache/c\necho id > .next/BUILD_ID\n" > node_modules/.bin/next
+          # with /ctl/slow-build the build says it started and then takes long, for the signal cases
+          printf "#!/bin/sh\nif [ -e /ctl/slow-build ]; then echo next-started >> /work/calls.log; sleep 60; fi\nsleep 2\nmkdir -p .next/cache\necho x > .next/cache/c\necho id > .next/BUILD_ID\n" > node_modules/.bin/next
           chmod 755 node_modules/.bin/next ;;
   "run create-admin"*) echo "child-env-admin=$ADMIN_PASSWORD" >> /work/calls.log ;;
   "run migrate") [ -e /ctl/fail-migrate ] && exit 1 ;;
@@ -110,6 +135,9 @@ t2="$(make_tar bbbbbbb)"
 t3="$(make_tar ccccccc)"
 t4="$(make_tar ddddddd)"
 t5="$(make_tar eeeeeee)"
+t7="$(make_tar abcdef1)"
+t8="$(make_tar abcdef2)"
+t9="$(make_tar abcdef3)"
 
 echo "--- --first on an empty tree"
 run /work/o1 "${rel[@]}" --first "$t1"
@@ -117,7 +145,8 @@ expect_rc 0 "--first ออกด้วย 0" /work/o1
 id1="$(cur)"
 check "current ชี้ release แรก" test "$id1" != none
 check ".env ใน release เป็น symlink ไป shared/.env" test "$(readlink "$root/releases/$id1/.env")" = "$root/shared/.env"
-check "พิมพ์บรรทัด build พร้อม 117 MB" grep -Eq '^build: [0-9]+ วินาที หน่วยความจำสูงสุด 117 MB$' /work/o1
+check "พิมพ์บรรทัด build พร้อม 117 MB (anon ของ memory.stat ไม่นับ cache)" grep -Eq '^build: [0-9]+ วินาที หน่วยความจำสูงสุด 117 MB \(ไม่นับ cache ของไฟล์\)$' /work/o1
+check "build และ npm ci รันด้วย oom_score_adj 1000 (choom)" contains "$calls" "oom_score_adj=1000"
 check "ลบ .next/cache หลัง build" test ! -e "$root/releases/$id1/.next/cache"
 check "ไม่ลบ .next/BUILD_ID" test -e "$root/releases/$id1/.next/BUILD_ID"
 check "build ใช้ MemoryMax=1800M" contains "$calls" "MemoryMax=1800M"
@@ -130,6 +159,7 @@ check "ติดตั้ง mb และ check-nginx.sh ใน bin" test -x "$r
 check "ติดตั้ง 50x.html" test -f "$root/shared/errors/50x.html"
 check "ไม่ติดตั้งไฟล์ Nginx" test ! -e "$MENUBOOK_SYSTEMD_DIR/menubook-app.conf" -a ! -d "$root/nginx"
 check "มี dump pre-<id>" bash -c "ls $root/backups/db/menubook_prod-*-pre-$id1.dump"
+check "บอก path ของ dump ก่อน migrate" grep -Eq "^dump ก่อน migrate: $root/backups/db/menubook_prod-[0-9]{8}-[0-9]{4}-pre-$id1\.dump$" /work/o1
 check "release เป็นของ menubook" test "$(stat -c %U "$root/releases/$id1/package.json")" = menubook
 
 check "ไม่ใช้ไฟล์ที่ถูกแก้ใน release: backup ที่ติดตั้งเหมือนต้นฉบับ" cmp -s /deploy/bin/menubook-backup.sh "$root/bin/menubook-backup.sh"
@@ -176,7 +206,7 @@ run /work/o4 "${rel[@]}" "$t4"
 rm -f /ctl/fail-npm-ci
 expect_rc 1 "ล้มก่อนสลับ ออกด้วย 1" /work/o4
 check "current ยังชี้ที่เดิม" test "$(cur)" = "$before_cur"
-check "ลบโฟลเดอร์ release ที่ทำค้างแล้ว" test "$(count)" -eq 2 -a ! -e "$root/releases/$id3-ddddddd"
+check "ลบโฟลเดอร์ release ที่ทำค้างแล้ว" bash -c "[ \$(find $root/releases -mindepth 1 -maxdepth 1 | wc -l) -eq 2 ] && grep -Eq '^ลบโฟลเดอร์ release ที่ทำค้าง $root/releases/[0-9]{8}-[0-9]{6}-ddddddd แล้ว$' /work/o4"
 check "ไม่มีโฟลเดอร์ -ddddddd เหลือ" bash -c "! ls $root/releases | grep -q ddddddd"
 check "ข้อความล้มเป็นภาษาไทยและไม่บอกคำสั่งย้อนกลับ" bash -c "grep -q 'ไม่ได้สลับ' /work/o4 && ! grep -q rollback.sh /work/o4"
 
@@ -187,7 +217,17 @@ run /work/o4b "${rel[@]}" "$t4"
 rm -f /ctl/fail-migrate
 expect_rc 1 "migrate ล้ม ออกด้วย 1" /dev/null
 check "current ยังชี้ที่เดิม (migrate)" test "$(cur)" = "$before_cur"
-check "บอกชื่อ dump pre-" grep -q 'pre-' /work/o4b
+check "บอก path ของ dump ก่อน migrate" grep -Eq "^มี dump ของฐานข้อมูลก่อน migrate: $root/backups/db/menubook_prod-.*-pre-[0-9]{8}-[0-9]{6}-ddddddd\.dump " /work/o4b
+
+echo "--- failure in the backup names no dump"
+sleep 1
+touch /ctl/fail-dump
+run /work/o4e "${rel[@]}" "$t4"
+rm -f /ctl/fail-dump
+expect_rc 1 "backup ล้ม ออกด้วย 1" /work/o4e
+check "current ยังชี้ที่เดิม (backup)" test "$(cur)" = "$before_cur"
+check "ไม่บอกชื่อ dump ที่ไม่ได้สร้าง" bash -c "grep -q 'ขั้น: สำรองฐานข้อมูล' /work/o4e && ! grep -q 'มี dump' /work/o4e"
+check "ไม่รัน migrate เมื่อ backup ล้ม" bash -c "! grep -q 'npm run migrate' <(sed -n '/ddddddd/,\$p' $calls)"
 
 echo "--- bad tarball name and missing file"
 cp "$t4" /work/other.tar.gz
@@ -196,6 +236,57 @@ expect_rc 1 "ชื่อไฟล์ผิดรูปแบบ ออกด้
 run /work/o4d "${rel[@]}" /work/menubook-0000000.tar.gz
 expect_rc 1 "ไม่มีไฟล์ ออกด้วย 1" /dev/null
 check "ไม่แตะ current" test "$(cur)" = "$before_cur"
+
+echo "--- killed by a signal during the build: cleans up like any failure before the switch"
+# TERM goes to release.sh only (kill <pid>): the build keeps running unless release.sh stops its scope.
+# HUP and INT go to the whole process group with release.sh piped into tee, like a dropped connection and Ctrl+C:
+# tee dies too, so release.sh then writes into a closed pipe.
+signal_case() { # signal_case <signal> <pid|group> <tarball> <log>
+  local sig="$1" target="$2" tarball="$3" log="$4" pid i lock_free=1 sha
+  sha="${tarball##*menubook-}"
+  sha="${sha%.tar.gz}"
+  sleep 1
+  : > "$calls"
+  rm -f /work/sig-rc
+  touch /ctl/slow-build
+  if [ "$target" = pid ]; then
+    bash /deploy/bin/release.sh "$tarball" > "$log" 2>&1 &
+  else
+    # setsid: its own process group to signal. A job started with & has SIGINT ignored, and an ignored signal
+    # cannot be trapped, so env puts SIGINT back to default as in a terminal. The wrapper only waits (a trap,
+    # not an ignored signal, so release.sh and tee keep the default handling) and keeps release.sh's exit code.
+    # shellcheck disable=SC2016 # expanded by the inner bash
+    setsid env --default-signal=INT bash -c 'trap : HUP INT TERM; bash /deploy/bin/release.sh "$1" 2>&1 | tee "$2" > /dev/null; echo "${PIPESTATUS[0]}" > /work/sig-rc' _ "$tarball" "$log" &
+  fi
+  pid=$!
+  for i in $(seq 1 150); do
+    if grep -q next-started "$calls"; then break; fi
+    sleep 0.2
+  done
+  if [ "$target" = pid ]; then
+    kill -s "$sig" "$pid" || true
+  else
+    kill -s "$sig" -- "-$pid" || true
+  fi
+  rc=0
+  wait "$pid" || rc=$?
+  if [ "$target" = group ]; then
+    rc="$(cat /work/sig-rc 2> /dev/null || echo 0)"
+  fi
+  flock -n /run/menubook-release.lock true || lock_free=0
+  rm -f /ctl/slow-build
+  check "$sig: build เริ่มก่อนส่งสัญญาณ (การทดสอบมีผล)" test "$i" -lt 150
+  check "$sig: ออกด้วยรหัสที่ไม่ใช่ 0 (ได้ $rc)" test "$rc" -ne 0
+  check "$sig: current ยังชี้ที่เดิม" test "$(cur)" = "$before_cur"
+  check "$sig: ไม่มีโฟลเดอร์ release ที่ทำค้างเหลือ" bash -c "[ \$(find $root/releases -mindepth 1 -maxdepth 1 | wc -l) -eq 2 ] && ! ls $root/releases | grep -q $sha"
+  check "$sig: staging ว่าง" bash -c "[ -z \"\$(ls -A $root/.staging)\" ]"
+  check "$sig: หยุด scope ของ build" grep -Eq '^systemctl stop menubook-build-[0-9]+\.scope$' "$calls"
+  check "$sig: lock ว่างทันทีหลังออก (ไม่มีโปรเซสของ build ค้าง)" test "$lock_free" -eq 1
+}
+signal_case TERM pid "$t7" /work/o4f
+check "TERM: บอกว่าล้มก่อนสลับและถูกสั่งหยุด" bash -c "grep -q 'ไม่ได้สลับ' /work/o4f && grep -q 'ถูกสั่งหยุดกลางคัน' /work/o4f"
+signal_case HUP group "$t8" /work/o4g
+signal_case INT group "$t9" /work/o4h
 
 echo "--- failure after the switch (health never 200)"
 sleep 1
@@ -209,17 +300,21 @@ check "บอกชื่อ dump pre-<id>" contains /work/o5 "pre-$id5"
 
 echo "--- rollback.sh"
 echo 200 > /ctl/health-status
+# A newer folder without .next/BUILD_ID (left half-made by a release.sh killed with SIGKILL) is never a target
+mkdir -p "$root/releases/99991231-235959-9999999/node_modules"
+: > "$calls"
 run /work/o6 bash /deploy/bin/rollback.sh
 expect_rc 0 "rollback ออกด้วย 0" /work/o6
 check "current ย้อนกลับไป release เดิม" test "$(cur)" = "$id3"
 check "rollback ระบุ dump pre-<id> ของ release ที่ถูกย้อน" contains /work/o6 "pre-$id5"
 check "rollback เตือนว่าฐานข้อมูลไม่ถูกย้อน" contains /work/o6 "ฐานข้อมูลไม่ถูกย้อน"
 check "rollback บอก path ของไฟล์ dump" grep -q "menubook_prod-.*-pre-$id5.dump" /work/o6
-check "rollback รัน check:site" bash -c "[ \$(grep -c 'npm run check:site' $calls) -ge 3 ]"
+check "rollback รัน check:site" grep -q 'npm run check:site -- --base http://127.0.0.1:3000 --legacy /legacy-fake' "$calls"
 rm -rf "$root/releases/$id5" "$root/releases/$id2"
 run /work/o7 bash /deploy/bin/rollback.sh
-expect_rc 1 "rollback ไม่มี release อื่น ออกด้วย 1" /dev/null
+expect_rc 1 "rollback ไม่มี release อื่น (มีแต่โฟลเดอร์ที่ไม่มี BUILD_ID) ออกด้วย 1" /dev/null
 check "ไม่เปลี่ยน current" test "$(cur)" = "$id3"
+rm -rf "$root/releases/99991231-235959-9999999"
 
 echo "--- rollback.sh when restart fails"
 t6="$(make_tar fffffff)"

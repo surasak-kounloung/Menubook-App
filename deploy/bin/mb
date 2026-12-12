@@ -13,8 +13,10 @@ usage() {
   exit 2
 }
 
+# -E, not --preserve-env=<names>: sudo writes each variable named there, with its value, into the auth log.
+# The environment that -E carries is cleaned below.
 if [ "$(id -u)" -ne 0 ]; then
-  exec sudo --preserve-env=ADMIN_PASSWORD,MB_RELEASE_DIR,MB_UNIT,MENUBOOK_ROOT "$0" "$@"
+  exec sudo -E "$0" "$@"
 fi
 
 memory=1500M
@@ -62,6 +64,8 @@ if [ -n "$unit_name" ]; then
 fi
 
 # runuser (without -l) keeps the environment but sets HOME to the passwd home, so HOME is set again after it.
+# choom -n 1000 (inherited by every child): if the whole VM runs out of memory, the kernel kills this command
+# first, not another service.
 exec systemd-run --scope --quiet --description="menubook mb" "${unit[@]}" -p "MemoryMax=$memory" -p MemorySwapMax=1G -- \
-  nice -n 10 runuser -u menubook -- \
+  choom -n 1000 -- nice -n 10 runuser -u menubook -- \
   env HOME=/srv/menubook/home PATH=/opt/node/v26.14.0/bin:/usr/local/bin:/usr/bin:/bin "${cmd[@]}"

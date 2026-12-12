@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs mb under a real systemd 247 (Debian 11) in a privileged debian:bullseye container (systemd as PID 1,
 # cgroup v2) and checks what the stubs in release.test.sh cannot: the memory limit kills, the password is
-# nowhere on a command line or in the journal, memory.current is readable, runuser has no pam_systemd.
+# nowhere on a command line or in the journal, the scope's memory.stat has "anon" (what release.sh samples),
+# the command runs with oom_score_adj 1000, runuser has no pam_systemd.
 # Needs Docker Desktop (privileged containers). Run: bash deploy/test/mb-systemd.test.sh
 set -euo pipefail
 
@@ -55,15 +56,17 @@ else
   bad "ไม่พบ OOM kill ใน scope mb-oom-test"
 fi
 
-echo "--- running scope: cgroup, memory.current, password"
+echo "--- running scope: cgroup, memory.stat, oom_score_adj, password"
 # ADMIN_PASSWORD is in this script's environment (docker exec -e), never on a command line
 MB_UNIT=mb-run-test "${mb[@]}" exec sleep 6 &
 sleep 3
 pid="$(pgrep -x sleep | head -n 1)"
 if grep -q 'mb-run-test.scope' "/proc/$pid/cgroup"; then ok "/proc/<pid>/cgroup ชี้ scope ของ mb"; else bad "cgroup ของ child ไม่ใช่ scope ของ mb: $(cat "/proc/$pid/cgroup")"; fi
 cg="$(systemctl show -p ControlGroup --value mb-run-test.scope)"
-cur="$(cat "/sys/fs/cgroup$cg/memory.current" 2> /dev/null || true)"
-if [[ "$cur" =~ ^[0-9]+$ ]]; then ok "memory.current อ่านได้ ($cur bytes) ตาม path ที่ release.sh ใช้"; else bad "memory.current อ่านไม่ได้ (cg=$cg)"; fi
+anon="$(awk '$1 == "anon" {print $2}' "/sys/fs/cgroup$cg/memory.stat" 2> /dev/null || true)"
+if [[ "$anon" =~ ^[0-9]+$ ]]; then ok "anon ใน memory.stat อ่านได้ ($anon bytes) ตาม path ที่ release.sh ใช้"; else bad "anon ใน memory.stat อ่านไม่ได้ (cg=$cg)"; fi
+adj="$(cat "/proc/$pid/oom_score_adj")"
+if [ "$adj" = 1000 ]; then ok "child รันด้วย oom_score_adj 1000 (ถูกเลือกฆ่าก่อนเมื่อทั้งเครื่องหน่วยความจำหมด)"; else bad "oom_score_adj ของ child เป็น $adj (ควรเป็น 1000)"; fi
 ps -eo args > /tmp/ps.out
 if grep -F 'probe-pass' /tmp/ps.out | grep -vF 'grep -F'; then
   bad "พบรหัสผ่านใน ps"
@@ -77,6 +80,22 @@ sleep 1
 journalctl -b --no-pager > /tmp/journal
 if grep -q 'probe-pass' /tmp/journal; then bad "พบรหัสผ่านใน journal"; else ok "ไม่พบรหัสผ่านใน journal"; fi
 if grep -q 'Started menubook mb' /tmp/journal; then ok "journal ใช้คำอธิบายคงที่ 'menubook mb'"; else bad "ไม่พบคำอธิบาย menubook mb ใน journal"; fi
+
+echo "--- systemctl stop <unit>.scope ends the whole command (release.sh's cleanup after a signal)"
+# Like release.sh: the lock fd is inherited by everything mb starts
+(
+  exec 9> /run/mb-stop-test.lock
+  flock -n 9
+  MB_UNIT=mb-stop-test exec "${mb[@]}" exec sh -c 'sleep 60 & sleep 60'
+) > /dev/null 2>&1 &
+mbpid=$!
+sleep 3
+running="$(pgrep -cx sleep || true)"
+if [ "$running" -ge 2 ]; then ok "มีโปรเซสใน scope ก่อน stop (การทดสอบมีผล)"; else bad "ไม่มีโปรเซสใน scope ก่อน stop ($running)"; fi
+systemctl stop mb-stop-test.scope
+wait "$mbpid" || true
+if pgrep -x sleep > /dev/null; then bad "ยังมีโปรเซสของ scope ค้างหลัง systemctl stop"; else ok "systemctl stop หยุดทุกโปรเซสใน scope"; fi
+if flock -n /run/mb-stop-test.lock true; then ok "lock ว่างหลังหยุด scope"; else bad "lock ยังถูกถือหลังหยุด scope"; fi
 
 echo "--- runuser has no pam_systemd"
 # mb uses runuser without -l, which reads /etc/pam.d/runuser (runuser-l, for -l, does have pam_systemd)
