@@ -8,8 +8,15 @@ import { FAVICON_URL } from './src/lib/favicon'
 const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
 
+// The slash form of a public URL that src/proxy.ts lets through, `path` being its path between the first and the last
+// slash: not `/`, not a last segment with a dot (a file such as /favicon.ico), and not the first segments the proxy's
+// matcher leaves out (change both together). Next.js matches it ignoring case, so `/Admin/x/` is not rewritten; it
+// answers 404 either way.
+const PUBLIC_SLASH_FORM = '/:path((?!(?:admin|api|_next|media|assets)(?:/|$))(?:[^/]+/)*[^/.]+)/'
+
 const nextConfig: NextConfig = {
-  // Public URLs keep their trailing slash; src/proxy.ts handles it. Never use `trailingSlash: true`: it would also affect /admin and /api.
+  // Public URLs keep their trailing slash; src/proxy.ts and the `beforeFiles` rewrite below handle it. Never use
+  // `trailingSlash: true`: it would also affect /admin and /api.
   skipTrailingSlashRedirect: true,
   experimental: {
     // The ISR cache of the public pages stays in memory. A disk cache names its files after the URL path, and on a
@@ -17,9 +24,16 @@ const nextConfig: NextConfig = {
     // Tests and production run this same configuration.
     isrFlushToDisk: false,
   },
-  // Browsers and crawlers ask for /favicon.ico on their own: answer with the icon the pages name.
   async rewrites() {
-    return [{ source: '/favicon.ico', destination: FAVICON_URL }]
+    return {
+      // A public URL keeps its trailing slash, but its route is the path without it: `/{book}/{language}/{page}/`
+      // is served from `/{book}/{language}/{page}`. Next.js runs `beforeFiles` after src/proxy.ts, which has already
+      // answered every other public URL (308 or 404) and set `Cache-Control` on this one. The proxy must not do this
+      // rewrite itself: see the note in src/proxy.ts.
+      beforeFiles: [{ source: PUBLIC_SLASH_FORM, destination: '/:path' }],
+      // Browsers and crawlers ask for /favicon.ico on their own: answer with the icon the pages name.
+      afterFiles: [{ source: '/favicon.ico', destination: FAVICON_URL }],
+    }
   },
   async headers() {
     return [

@@ -9,9 +9,14 @@ import { config as loadEnv } from 'dotenv'
 // The e2e web server inherits this env, so it also uses the test database.
 loadEnv({ path: 'test.env', override: true })
 
+// The server listens on 127.0.0.1 only, as deploy/systemd/menubook.service starts it on the VM (`-H 127.0.0.1`), and
+// the tests reach it at that address, as Nginx and the checks on the VM do.
+const BASE_URL = 'http://127.0.0.1:3000'
+
 /**
  * The browser tests against a production server (`next build && next start`), where the public pages are cached (ISR).
- * The same as playwright.config.ts, except the web server command and its start-up time, and it runs every test file.
+ * The same as playwright.config.ts, except the web server command, its address and start-up time, the origin whose
+ * login cookie counts, and it runs every test file.
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
@@ -29,7 +34,7 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: 'http://localhost:3000',
+    baseURL: BASE_URL,
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
@@ -43,10 +48,13 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run build && npm run start',
+    command: 'npm run build && npm run start -- -H 127.0.0.1 -p 3000',
+    // The back office pages come from this origin, so Payload must accept the login cookie from it (test.env allows
+    // http://localhost:3000, the address of playwright.config.ts).
+    env: { ALLOWED_ORIGINS: BASE_URL },
     reuseExistingServer: false,
     // `/` answers 404 while the test database has no root book, so wait on an URL that always answers 200.
-    url: 'http://localhost:3000/api/users/me',
+    url: `${BASE_URL}/api/users/me`,
     // A production build of the whole app comes first.
     timeout: 600_000,
   },

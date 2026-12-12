@@ -190,7 +190,9 @@ export async function seedPublicFixtures(): Promise<SeededSite> {
   return site
 }
 
-const SERVER = 'http://localhost:3000'
+// 127.0.0.1 reaches the server under test in both configs: `next dev` listens on every address, and the production
+// server of playwright.prod.config.ts on 127.0.0.1 only.
+const SERVER = 'http://127.0.0.1:3000'
 const CACHE_ADMIN_EMAIL = 'cache-e2e@test.local'
 
 /**

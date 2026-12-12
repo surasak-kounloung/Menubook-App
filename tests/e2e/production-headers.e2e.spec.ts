@@ -25,9 +25,10 @@ test('the trailing-slash redirect is relative, so it keeps the scheme and host t
   expect(res.headers()['location']).toBe('/promotion/?x=1')
 })
 
-test('a login cookie counts only when the request comes from an allowed origin', async ({ request }) => {
+test('a login cookie counts only when the request comes from an allowed origin', async ({ request, baseURL }) => {
   expect((await request.post('/api/users/login', { data: { email: EMAIL, password: TEST_PASSWORD } })).status()).toBe(200)
-  const fromSite = await request.get('/api/users/me', { headers: { Origin: 'http://localhost:3000' } })
+  // The site's own origin: each Playwright config allows the address it serves the site on.
+  const fromSite = await request.get('/api/users/me', { headers: { Origin: new URL(baseURL ?? '').origin } })
   expect((await fromSite.json()).user?.email).toBe(EMAIL)
   const fromElsewhere = await request.get('/api/users/me', { headers: { Origin: 'https://evil.example' } })
   expect((await fromElsewhere.json()).user).toBeNull()

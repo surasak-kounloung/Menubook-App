@@ -4,11 +4,17 @@ import { NextResponse, type NextRequest } from 'next/server'
  * Public URLs keep a trailing slash (`/{book}/{language}/{page}/`) and answer 200 directly.
  * Next.js is configured with skipTrailingSlashRedirect, so this proxy:
  * - redirects a missing trailing slash (308, query kept),
- * - rewrites the slash form to the route without the slash,
+ * - lets the slash form through; the `beforeFiles` rewrite in next.config.ts, which Next.js runs right after this
+ *   proxy, then serves it from the route without the slash,
  * - never lets a doubled slash through to a page,
  * - answers 404 to a path that is not valid percent-encoding (Next itself would answer 400, or 500 in production),
  * - marks every public page `Cache-Control: no-cache`: the server keeps the rendered page (ISR) and clears it on every
  *   save, so browsers and Cloudflare must ask again each time instead of keeping their own copy.
+ *
+ * Never `NextResponse.rewrite` here. Next.js makes the target an absolute URL on `localhost` (NextURL turns every
+ * 127.x host into `localhost`), while the router compares it with the address the server was started on. Under
+ * `next start -H 127.0.0.1` (deploy/systemd/menubook.service) the two differ, so the router takes the rewrite for
+ * another server and proxies the request to itself until it fails with 500.
  */
 export function proxy(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl
@@ -24,9 +30,7 @@ export function proxy(request: NextRequest): NextResponse {
     // Built from a string: NextURL would drop the trailing slash again.
     return NextResponse.redirect(new URL(`${pathname}/${request.nextUrl.search}`, request.url), 308)
   }
-  const url = request.nextUrl.clone()
-  url.pathname = pathname.slice(0, -1)
-  return publicPage(NextResponse.rewrite(url))
+  return publicPage(NextResponse.next())
 }
 
 /** `no-cache` rather than `no-store`: a stored page that is checked before reuse keeps the back-forward cache working. */
@@ -44,7 +48,8 @@ function isDecodable(pathname: string): boolean {
   }
 }
 
-// Everything except /admin, /api, /_next, /media and /assets (whole first segments only).
+// Everything except /admin, /api, /_next, /media and /assets (whole first segments only). The slash rewrite in
+// next.config.ts leaves out the same first segments: change both together.
 export const config = {
   matcher: ['/((?!(?:admin|api|_next|media|assets)(?:/|$)).*)'],
 }
