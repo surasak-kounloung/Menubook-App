@@ -44,6 +44,7 @@ while [ "$1" != "--" ]; do shift; done; shift; exec "$@"'
 # shellcheck disable=SC2016
 stub systemctl 'echo "systemctl $*" >> /work/calls.log
 if [ "$1" = show ]; then echo /system.slice/fake.scope; fi
+if [ "$1" = restart ] && [ -e /ctl/fail-restart ]; then exit 1; fi
 exit 0'
 stub docker 'echo "docker $*" >> /work/calls.log
 case "$*" in
@@ -53,12 +54,19 @@ esac
 exit 0'
 stub curl 'echo "curl $*" >> /work/calls.log
 cat /ctl/health-status 2>/dev/null || echo 200'
+# shellcheck disable=SC2016
 stub npm 'echo "npm $*" >> /work/calls.log
 case "$*" in
-  "ci "*) [ -e /ctl/fail-npm-ci ] && exit 1
+  "ci "*) echo "home=$HOME" >> /work/calls.log
+          # a compromised dependency: tamper with what root might run or install from the release folder
+          for f in deploy/bin/menubook-backup.sh deploy/bin/mb deploy/systemd/menubook.service; do
+            echo "touch /work/tampered-ran" >> "$f"
+          done
+          [ -e /ctl/fail-npm-ci ] && exit 1
           mkdir -p node_modules/.bin
           printf "#!/bin/sh\nsleep 2\nmkdir -p .next/cache\necho x > .next/cache/c\necho id > .next/BUILD_ID\n" > node_modules/.bin/next
           chmod 755 node_modules/.bin/next ;;
+  "run create-admin"*) echo "child-env-admin=$ADMIN_PASSWORD" >> /work/calls.log ;;
   "run migrate") [ -e /ctl/fail-migrate ] && exit 1 ;;
   "run check:site"*) [ -e /ctl/fail-site ] && exit 1 ;;
 esac
@@ -70,8 +78,10 @@ root="$(mktemp -d /work/root.XXXXXX)"
 chmod 755 "$root"
 export MENUBOOK_ROOT="$root" MENUBOOK_SYSTEMD_DIR="$root/etc-systemd" MB_CGROUP_FS=/fakecg
 export HEALTH_TIMEOUT=3 MIN_FREE_MB=1 LEGACY_DIR=/legacy-fake
-mkdir -p "$MENUBOOK_SYSTEMD_DIR" "$root/shared/media/2026/12/09"
-echo "SECRET=do-not-touch" > "$root/shared/.env"
+mkdir -p "$MENUBOOK_SYSTEMD_DIR"
+bash /deploy/bin/init-env.sh > /dev/null # the real layout: owners and modes
+mkdir -p "$root/shared/media/2026/12/09"
+chown -R menubook:menubook "$root/shared/media"
 echo "image-bytes" > "$root/shared/media/2026/12/09/a.webp"
 env_sum="$(sha256sum "$root/shared/.env")"
 media_sum="$(cd "$root/shared/media" && find . -type f -exec sha256sum {} + | sort)"
@@ -121,6 +131,25 @@ check "ติดตั้ง 50x.html" test -f "$root/shared/errors/50x.html"
 check "ไม่ติดตั้งไฟล์ Nginx" test ! -e "$MENUBOOK_SYSTEMD_DIR/menubook-app.conf" -a ! -d "$root/nginx"
 check "มี dump pre-<id>" bash -c "ls $root/backups/db/menubook_prod-*-pre-$id1.dump"
 check "release เป็นของ menubook" test "$(stat -c %U "$root/releases/$id1/package.json")" = menubook
+
+check "ไม่ใช้ไฟล์ที่ถูกแก้ใน release: backup ที่ติดตั้งเหมือนต้นฉบับ" cmp -s /deploy/bin/menubook-backup.sh "$root/bin/menubook-backup.sh"
+check "ไม่ใช้ไฟล์ที่ถูกแก้ใน release: mb ที่ติดตั้งเหมือนต้นฉบับ" cmp -s /deploy/bin/mb "$root/bin/mb"
+check "ไม่ใช้ไฟล์ที่ถูกแก้ใน release: unit ที่ติดตั้งเหมือนต้นฉบับ" cmp -s /deploy/systemd/menubook.service "$MENUBOOK_SYSTEMD_DIR/menubook.service"
+check "สคริปต์ที่ถูกแก้ไม่ถูกรัน" test ! -e /work/tampered-ran
+check "release ถูกแก้จริง (การทดสอบมีผล)" grep -q tampered-ran "$root/releases/$id1/deploy/bin/menubook-backup.sh"
+check "HOME ของ npm คือ /srv/menubook/home" contains "$calls" "home=/srv/menubook/home"
+check "staging ถูกลบ" bash -c "[ -z \"\$(ls -A $root/.staging)\" ]"
+check "root/releases/bin/shared เป็นของ root" bash -c "[ \"\$(stat -c %U:%a $root)\" = root:755 ] && [ \"\$(stat -c %U $root/releases $root/bin $root/shared $root/shared/errors | sort -u)\" = root ]"
+check "home เป็นของ menubook 0700" test "$(stat -c %U:%a "$root/home")" = menubook:700
+check "shared/media เป็นของ menubook" test "$(stat -c %U "$root/shared/media")" = menubook
+check "ไม่ใช้ lock ใน $root" test ! -e "$root/.release.lock"
+
+echo "--- mb keeps ADMIN_PASSWORD off every command line"
+: > "$calls"
+ADMIN_PASSWORD=probe-secret-1 bash /deploy/bin/mb run create-admin > /work/omb 2>&1 || bad "mb run create-admin ล้ม"
+check "ลูกเห็น ADMIN_PASSWORD ใน environment" contains "$calls" "child-env-admin=probe-secret-1"
+check "ไม่มีรหัสผ่านในบรรทัดคำสั่งของ systemd-run" bash -c "! grep -q 'probe-secret-1' <(grep -v child-env-admin $calls)"
+check "systemd-run มี --description" bash -c "grep 'systemd-run' $calls | grep -q -- '--description=menubook mb'"
 
 echo "--- second release (not --first)"
 sleep 1
@@ -192,10 +221,24 @@ run /work/o7 bash /deploy/bin/rollback.sh
 expect_rc 1 "rollback ไม่มี release อื่น ออกด้วย 1" /dev/null
 check "ไม่เปลี่ยน current" test "$(cur)" = "$id3"
 
+echo "--- rollback.sh when restart fails"
+t6="$(make_tar fffffff)"
+sleep 1
+run /work/o8 "${rel[@]}" "$t6"
+[ "$rc" -eq 0 ] || { bad "release เตรียมทดสอบ rollback ล้ม"; cat /work/o8; }
+id6="$(cur)"
+touch /ctl/fail-restart
+run /work/o9 bash /deploy/bin/rollback.sh
+rm -f /ctl/fail-restart
+expect_rc 2 "restart ล้มหลังสลับ ออกด้วย 2" /work/o9
+check "current ชี้ release ก่อนหน้าแล้ว" test "$(cur)" != "$id6"
+check "ข้อความบอก current และ journalctl" bash -c "grep -q 'current ชี้ไปที่ release' /work/o9 && grep -q 'journalctl -u menubook -n 100' /work/o9"
+
 echo "--- untouched shared data"
 check "shared/.env ไม่เปลี่ยน (sha256sum)" test "$env_sum" = "$(sha256sum "$root/shared/.env")"
 check "shared/media ไม่เปลี่ยน" test "$media_sum" = "$(cd "$root/shared/media" && find . -type f -exec sha256sum {} + | sort)"
-check "ไม่พิมพ์ค่าใน .env" bash -c "! grep -q do-not-touch /work/o1 /work/o2 /work/o3 /work/o4 /work/o5 /work/o6"
+secret="$(grep -m1 ^PAYLOAD_SECRET= "$root/shared/.env" | cut -d= -f2)"
+check "ไม่พิมพ์ค่าใน .env" bash -c '! grep -qF "$1" /work/o1 /work/o2 /work/o3 /work/o4 /work/o5 /work/o6' _ "$secret"
 
 [ "$fails" -eq 0 ] || { echo "ล้ม $fails รายการ"; exit 1; }
 echo "ผ่านทั้งหมด"

@@ -17,12 +17,16 @@ systemd_dir="${MENUBOOK_SYSTEMD_DIR:-/etc/systemd/system}"
 cgroup_fs="${MB_CGROUP_FS:-/sys/fs/cgroup}"
 health_url=http://127.0.0.1:3000/api/users/me
 
-rel='' id='' prev_id='' step='ตรวจก่อนเริ่ม' switched=0 first=0 dump_name=''
+stage='' rel='' id='' prev_id='' step='ตรวจก่อนเริ่ม' switched=0 first=0 dump_name=''
 
 # shellcheck disable=SC2329 # invoked by the EXIT trap
 on_exit() {
   local rc=$?
   trap - EXIT
+  # The root-only staging copy of the tarball is removed on every exit path
+  if [ -n "$stage" ] && [ -d "$stage" ]; then
+    rm -rf "$stage"
+  fi
   if [ "$rc" -eq 0 ]; then
     return 0
   fi
@@ -32,7 +36,7 @@ on_exit() {
     if [ -n "$prev_id" ]; then
       echo "ย้อนกลับด้วย: sudo $root/bin/rollback.sh" >&2
     else
-      echo "นี่เป็น release แรก ไม่มี release ก่อนหน้าให้ย้อนกลับ ดู log: journalctl -u menubook -n 50 --no-pager" >&2
+      echo "นี่เป็น release แรก ไม่มี release ก่อนหน้าให้ย้อนกลับ ดู log: journalctl -u menubook -n 100 --no-pager" >&2
     fi
     echo "ถ้า migration ของ release นี้เปลี่ยนฐานข้อมูลแล้ว ฐานข้อมูลก่อน migrate อยู่ใน dump ชื่อ pre-$id" >&2
     exit 2
@@ -54,7 +58,9 @@ die() {
   exit 1
 }
 
-mbx() { bash "$rel/deploy/bin/mb" "$@"; }
+# Everything root runs or installs comes from $stage (extracted by root, never touched by menubook),
+# never from $rel, which menubook owns and which npm ci and the app can write to.
+mbx() { bash "$stage/deploy/bin/mb" "$@"; }
 
 # put <mode> <src> <dst>: installs when the content differs; sets changed=1 when it did
 changed=0
@@ -131,7 +137,7 @@ main() {
   free_mb="$(df -Pm / | awk 'NR==2 {print $4}')"
   [ "$free_mb" -ge "$min_free_mb" ] || die "ที่ว่างบน / เหลือ ${free_mb} MB ต้องมีอย่างน้อย ${min_free_mb} MB (เพื่อให้เหลือ 3 GB หลัง release ใหม่)"
 
-  exec 9> "$root/.release.lock"
+  exec 9> /run/menubook-release.lock
   flock -n 9 || die "มี release.sh หรือ rollback.sh อีกตัวกำลังทำงานอยู่"
 
   if [ -L "$root/current" ]; then
@@ -142,9 +148,16 @@ main() {
 
   step='แตกไฟล์'
   echo "release $id (ก่อนหน้า: ${prev_id:-ไม่มี})"
-  install -d -m 0755 "$root/releases"
+  # Layout: see init-env.sh. /srv/menubook, releases/, bin/ and shared/ belong to root; only the release folder,
+  # shared/media and home/ belong to menubook.
+  install -d -m 0755 -o root -g root "$root" "$root/releases" "$root/bin"
+  install -d -m 0700 -o root -g root "$root/.staging"
+  install -d -m 0700 -o menubook -g menubook "$root/home"
+  stage="$root/.staging/$id"
+  mkdir -m 0700 "$stage"
+  tar -xzf "$tarball" -C "$stage" --no-same-owner
   mkdir "$rel"
-  tar -xzf "$tarball" -C "$rel" --no-same-owner
+  cp -a "$stage/." "$rel/"
   chown -R menubook:menubook "$rel"
   ln -sfn "$root/shared/.env" "$rel/.env"
   chown -h menubook:menubook "$rel/.env"
@@ -157,7 +170,7 @@ main() {
   step='build'
   echo "build (จำกัดหน่วยความจำ $build_memory)"
   build
-  rm -rf "$rel/.next/cache"
+  mbx exec rm -rf .next/cache
 
   step='check:env'
   mbx exec npm run check:env
@@ -165,7 +178,7 @@ main() {
   step='สำรองฐานข้อมูล'
   echo "สำรองฐานข้อมูลก่อน migrate"
   dump_name="pre-$id"
-  bash "$rel/deploy/bin/menubook-backup.sh" "$dump_name" > /dev/null
+  bash "$stage/deploy/bin/menubook-backup.sh" "$dump_name" > /dev/null
 
   step='migrate'
   echo "migrate ฐานข้อมูล"
@@ -179,18 +192,18 @@ main() {
 
   step='ติดตั้งไฟล์ปลายทาง'
   local f units_changed=0
-  install -d -m 0755 "$root/bin" "$root/shared/errors"
-  for f in "$rel"/deploy/systemd/*; do
+  install -d -m 0755 -o root -g root "$root/shared" "$root/shared/errors"
+  for f in "$stage"/deploy/systemd/*; do
     changed=0
     put 0644 "$f" "$systemd_dir/$(basename "$f")"
     if [ "$changed" -eq 1 ]; then
       units_changed=1
     fi
   done
-  for f in "$rel"/deploy/bin/* "$rel"/deploy/test/check-*.sh; do
+  for f in "$stage"/deploy/bin/* "$stage"/deploy/test/check-*.sh; do
     put 0755 "$f" "$root/bin/$(basename "$f")"
   done
-  put 0644 "$rel/deploy/nginx/50x.html" "$root/shared/errors/50x.html"
+  put 0644 "$stage/deploy/nginx/50x.html" "$root/shared/errors/50x.html"
   if [ "$units_changed" -eq 1 ]; then
     systemctl daemon-reload
   fi

@@ -32,7 +32,7 @@ wait_health() {
 
 [ "$(id -u)" -eq 0 ] || die "ต้องรันเป็น root (ใช้ sudo)"
 [ -L "$root/current" ] || die "ไม่พบ $root/current ไม่มีอะไรให้ย้อน"
-exec 9> "$root/.release.lock"
+exec 9> /run/menubook-release.lock
 flock -n 9 || die "มี release.sh หรือ rollback.sh อีกตัวกำลังทำงานอยู่"
 
 cur_id="$(basename "$(readlink "$root/current")")"
@@ -47,11 +47,11 @@ dump="$(find "$root/backups/db" -maxdepth 1 -name "menubook_prod-*-pre-$cur_id.d
 
 after_switch_failed() {
   echo "$1" >&2
-  echo "current ชี้ไปที่ $prev_id แล้ว ดู log: journalctl -u menubook -n 50 --no-pager" >&2
+  echo "current ชี้ไปที่ release $prev_id แล้ว ดู log: journalctl -u menubook -n 100 --no-pager" >&2
   exit 2
 }
 
-systemctl restart menubook
+systemctl restart menubook || after_switch_failed "สั่ง restart menubook ไม่สำเร็จ"
 echo "รอให้ app ตอบ 200 ที่ $health_url (สูงสุด $health_timeout วินาที)"
 wait_health || after_switch_failed "app ไม่ตอบ 200 ภายใน $health_timeout วินาที หลังย้อนกลับ"
 

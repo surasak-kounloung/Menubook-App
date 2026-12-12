@@ -43,15 +43,25 @@ esac
 dir="${MB_RELEASE_DIR:-${MENUBOOK_ROOT:-/srv/menubook}/current}"
 cd "$dir" || { echo "เข้าโฟลเดอร์ $dir ไม่ได้" >&2; exit 1; }
 
+# The command runs with a clean environment. Nothing secret may be put on a command line (ps and the journal
+# show it), so the environment is cleaned in this shell and ADMIN_PASSWORD is only ever exported, never an argument.
+admin_password="${ADMIN_PASSWORD:-}"
+unit_name="${MB_UNIT:-}"
+while IFS= read -r v; do
+  unset "$v" 2> /dev/null || true
+done < <(compgen -e)
+# PATH here is for finding systemd-run, nice and runuser; the command gets the node PATH below.
 # No NODE_ENV on purpose: with it set, npm ci skips the devDependencies that the build needs.
-envs=(HOME=/srv/menubook PATH=/opt/node/v26.14.0/bin:/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8)
-if [ -n "${ADMIN_PASSWORD:-}" ]; then
-  envs+=("ADMIN_PASSWORD=$ADMIN_PASSWORD")
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8
+if [ -n "$admin_password" ]; then
+  export ADMIN_PASSWORD="$admin_password"
 fi
 unit=()
-if [ -n "${MB_UNIT:-}" ]; then
-  unit=("--unit=$MB_UNIT")
+if [ -n "$unit_name" ]; then
+  unit=("--unit=$unit_name")
 fi
 
-exec systemd-run --scope --quiet "${unit[@]}" -p "MemoryMax=$memory" -p MemorySwapMax=1G -- \
-  nice -n 10 runuser -u menubook -- env -i "${envs[@]}" "${cmd[@]}"
+# runuser (without -l) keeps the environment but sets HOME to the passwd home, so HOME is set again after it.
+exec systemd-run --scope --quiet --description="menubook mb" "${unit[@]}" -p "MemoryMax=$memory" -p MemorySwapMax=1G -- \
+  nice -n 10 runuser -u menubook -- \
+  env HOME=/srv/menubook/home PATH=/opt/node/v26.14.0/bin:/usr/local/bin:/usr/bin:/bin "${cmd[@]}"

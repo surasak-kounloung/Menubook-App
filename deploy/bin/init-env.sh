@@ -17,7 +17,12 @@ if ! id menubook > /dev/null 2>&1; then
 fi
 
 umask 077
-install -d -m 0755 -o menubook -g menubook "$shared" "$shared/media" "$shared/errors"
+# Layout (the boundary between menubook and root): everything root runs or installs from is root-owned and not
+# writable by menubook. menubook owns only shared/media, shared/.env, home/ (HOME and npm cache) and release folders.
+install -d -m 0755 -o root -g root "$root" "$root/bin" "$root/releases" "$shared" "$shared/errors"
+install -d -m 0700 -o root -g root "$root/backups" "$root/.staging"
+install -d -m 0755 -o menubook -g menubook "$shared/media"
+install -d -m 0700 -o menubook -g menubook "$root/home"
 
 env_file="$shared/.env"
 pg_file="$shared/postgres.env"

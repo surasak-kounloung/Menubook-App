@@ -33,6 +33,13 @@ check "(ก) postgres.env มีสิทธิ์ 0600" test "$(stat -c %a "$sh
 check "(ก) .env เป็นของ menubook" test "$(stat -c %U "$shared/.env")" = menubook
 check "(ก) postgres.env เป็นของ root" test "$(stat -c %U "$shared/postgres.env")" = root
 
+for d in "" /bin /releases /shared /shared/errors; do
+  check "โฟลเดอร์ $root$d เป็นของ root 0755" test "$(stat -c %U:%a "$root$d")" = root:755
+done
+check "backups และ .staging เป็นของ root 0700" test "$(stat -c %U:%a "$root/backups" "$root/.staging" | sort -u)" = root:700
+check "home เป็นของ menubook 0700" test "$(stat -c %U:%a "$root/home")" = menubook:700
+check "shared/media เป็นของ menubook 0755" test "$(stat -c %U:%a "$shared/media")" = menubook:755
+
 val() { grep -m1 "^$2=" "$1" | cut -d= -f2-; } # val <file> <key>
 pw="$(val "$shared/postgres.env" POSTGRES_PASSWORD)"
 check "(ข) รหัสผ่านฐานข้อมูลยาว 48 ตัว hex" bash -c "[[ '$pw' =~ ^[0-9a-f]{48}$ ]]"
