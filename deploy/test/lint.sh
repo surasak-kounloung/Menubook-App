@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Lints deploy/: shellcheck on every script, docker compose config on the postgres compose file,
-# and no CRLF in any text file (index and working tree). Needs Docker and git.
+# Lints deploy/: shellcheck on every script (bin/, test/, local/), docker compose config on the postgres compose
+# file, and no CRLF in any text file (index and working tree). Needs Docker and git.
 # Run on the dev machine from anywhere: bash deploy/test/lint.sh
 set -euo pipefail
 
@@ -14,7 +14,7 @@ fails=0
 
 echo "--- shellcheck"
 scripts=()
-for f in "$deploy"/bin/* "$deploy"/test/*.sh; do scripts+=("deploy/${f#"$deploy"/}"); done
+for f in "$deploy"/bin/* "$deploy"/test/*.sh "$deploy"/local/*.sh; do scripts+=("deploy/${f#"$deploy"/}"); done
 if docker run --rm -v "$d:/mnt/deploy:ro" -w /mnt koalaman/shellcheck:stable "${scripts[@]}"; then
   echo "ผ่าน: shellcheck"
 else
