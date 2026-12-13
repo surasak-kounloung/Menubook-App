@@ -54,7 +54,6 @@ node_modules/
 # Superpowers scratch (brainstorm mockups, plan workspaces)
 /.superpowers/
 
-# Kept on the maintainer's machine only: the real domain, the server runbook and the server survey
+# Kept on the maintainer's machine only: the real domain, the server runbook and the design documents
 /deploy/local/site.env
-/docs/deploy-vm.md
-/docs/superpowers/plans/2026-12-07-menubook-app-plan-5-vm-deploy.md
+/docs/

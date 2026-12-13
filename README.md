@@ -294,6 +294,22 @@ npm run test:visual -- -g "promotion"    # เฉพาะบางรายก�
   กด "บันทึก" แล้วหน้าเว็บเปลี่ยนทันที (ปุ่มลูกศร ↗ ข้าง "บันทึก" คือ "ดูหน้าเว็บ" เปิดหน้าเว็บของภาษาที่กำลังแก้) ยกเว้นรูปที่อัปโหลด ซึ่งเข้าคลังรูปทันทีแม้ไม่ได้บันทึก
   ระหว่างอัปโหลดกด "บันทึก" ไม่ได้ ให้รอจนอัปโหลดเสร็จ
 
+## ทำแพ็กเกจสำหรับขึ้นเซิร์ฟเวอร์
+
+สคริปต์และไฟล์ตั้งค่าที่ใช้บนเซิร์ฟเวอร์อยู่ใน `deploy/` repo นี้ไม่เก็บโดเมนจริง ทุกไฟล์ใช้ `menubook.example.com` (เว็บจริง)
+และ `menubook-new.example.com` (เว็บทดสอบ) แทน คู่มือติดตั้ง รายละเอียดเซิร์ฟเวอร์ และเอกสารออกแบบ (`docs/`) เก็บในเครื่องของผู้ดูแลเท่านั้น
+
+```bash
+cp deploy/local/site.env.example deploy/local/site.env   # ครั้งเดียว แล้วใส่โดเมนจริงที่ SITE_DOMAIN (ไฟล์นี้ไม่เข้า git)
+bash deploy/local/build-release.sh                       # ต้องเปิด Docker และ commit งานให้ครบก่อน
+```
+
+ได้ `.tmp/menubook-<id>-built.tar.gz` และไฟล์ `.sha256` สคริปต์ใส่โดเมนจริงในไฟล์ของแพ็กเกจให้ และไม่ยอม build ถ้ายังไม่มี `site.env`
+ซ้อมติดตั้งแพ็กเกจในเครื่องได้ด้วย `bash deploy/test/prebuilt.test.sh <แพ็กเกจ>`
+
+ตัวแปรของเครื่องจริงใช้ชื่อเดียวกับ `.env.example`: ฐานข้อมูลห้ามชื่อ `menubook` หรือ `menubook_test`, `PAYLOAD_SECRET` ต้องเป็นค่าสุ่ม, `MEDIA_DIR` เป็น path เต็ม
+และ `ALLOWED_ORIGINS` มีทุกโดเมนที่ใช้เข้าหลังบ้าน (`https://` ทั้งหมด) ตรวจด้วย `npm run check:env`
+
 ## Notes for later plans
 
 - Pages have a read-only `title`, `<slug> (<book name>)`, written on every save of the page and used in link pickers. Renaming a book does not update the titles of its pages until each page is saved again.
