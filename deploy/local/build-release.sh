@@ -5,6 +5,8 @@
 # (/srv/menubook/releases/<id>), because the config derives paths from import.meta.url and the bundler may
 # inline them.
 # Usage: bash deploy/local/build-release.sh   (from anywhere in the repo)
+# Needs deploy/local/site.env (git-ignored, copied from site.env.example): the real domain, which the repository does
+# not name. set-domain.sh writes it into the package's deploy/.
 # Output: .tmp/menubook-<id>-built.tar.gz and .tmp/menubook-<id>-built.tar.gz.sha256, id = <yyyymmdd>-<HHMMSS>-<sha7>
 # (this machine's clock). Node and the npm cache are kept in .tmp/build-cache/ for later runs.
 # Exit 0: done. Exit 1: refused or failed; on a failure or a signal the container is removed and no partial
@@ -33,6 +35,12 @@ if [ -n "$dirty" ]; then
   echo "$dirty" >&2
   echo "commit ไฟล์เหล่านี้ หรือเก็บไว้ก่อนด้วย git stash -u (คืนด้วย git stash pop หลังทำแพ็กเกจ) แล้วรันใหม่" >&2
   exit 1
+fi
+[ -f deploy/local/site.env ] ||
+  die "ไม่พบ deploy/local/site.env ให้คัดลอก deploy/local/site.env.example เป็นชื่อนี้ แล้วใส่โดเมนจริงที่ SITE_DOMAIN"
+domain="$(sed -n 's/^SITE_DOMAIN=//p' deploy/local/site.env | tr -d '\r' | tail -n 1)"
+if [ -z "$domain" ] || [ "$domain" = example.com ]; then
+  die "SITE_DOMAIN ใน deploy/local/site.env ยังไม่ใช่โดเมนจริง แก้แล้วรันใหม่"
 fi
 docker info > /dev/null 2>&1 || die "เรียก Docker ไม่ได้ เปิด Docker Desktop ให้ทำงานก่อน แล้วรันใหม่"
 
@@ -129,6 +137,8 @@ export PATH="$node_dir/bin:$PATH" NEXT_TELEMETRY_DISABLED=1
 # Built on the container's own filesystem, not on the Windows bind mount
 tar -xf /work/source.tar -C "$rel" --no-same-owner
 cd "$rel"
+echo "--- set-domain"
+bash deploy/local/set-domain.sh deploy "$SITE_DOMAIN"
 echo "--- npm ci"
 npm ci --no-audit --no-fund --cache /cache/npm
 echo "--- next build"
@@ -150,6 +160,7 @@ echo "build ใน container $name ($image) ที่ /srv/menubook/releases/$id
 # In the background, so that a signal reaches the traps while docker runs
 docker run --rm --name "$name" \
   -e ID="$id" -e SHA="$sha" -e BUILT="$built" -e NODE_VERSION="$node_version" \
+  -e SITE_DOMAIN="$domain" \
   -v "$(hostpath "$cache"):/cache" -v "$(hostpath "$work"):/work" \
   "$image" bash /work/build.sh < /dev/null &
 docker_pid=$!

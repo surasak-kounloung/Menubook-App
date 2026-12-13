@@ -4,7 +4,7 @@
 # /srv/menubook/releases/<id> with /srv/menubook/current pointing at it, run as the non-root user menubook, no
 # npm ci and no build, against a throwaway postgres:17 on a throwaway internal network (no internet), with a
 # test-only .env of dummy values (never the real .env).
-# Checks: sharp loads, check:env, payload migrate, create-admin, the app started with the ExecStart of the package's
+# Checks: the package carries a real domain instead of example.com, sharp loads, check:env, payload migrate, create-admin, the app started with the ExecStart of the package's
 # menubook.service answers 200 on /api/users/me and /admin/login, and 404 on / and on a missing page with a
 # trailing slash while the database has no page; with --import, 200 on the pages.
 # Prints the anonymous memory peak of each memory-heavy step, run alone: "anon" in the app container's memory.stat,
@@ -181,6 +181,12 @@ chown menubook:menubook /srv/menubook/shared/.env
 ln -sfn /srv/menubook/shared/.env "$rel/.env"
 chown -h menubook:menubook "$rel/.env"
 SETUP
+if docker exec "$app" bash -c 'cd /srv/menubook/current/deploy && ls nginx/menubook.*.conf nginx/menubook-new.*.conf > /dev/null &&
+  ! grep -rE "menubook(-new)?\.example\.com" . && ! ls nginx | grep -F example.com'; then
+  ok "deploy/ ในแพ็กเกจใช้โดเมนจริง ไม่มี example.com"
+else
+  bad "deploy/ ในแพ็กเกจใช้โดเมนจริง ไม่มี example.com"
+fi
 docker exec "$cli" bash -c "install -d -m 0755 /opt/node/$node_version && tar -xzf /cache/node.tar.gz -C /opt/node/$node_version --strip-components=1 --no-same-owner"
 docker exec -i "$app" bash -c 'cat > /srv/menubook/pbt/probe.mjs' << 'JS'
 // node probe.mjs <timeout s> <path>...: waits until /api/users/me answers 200, then prints "<path> <status>"

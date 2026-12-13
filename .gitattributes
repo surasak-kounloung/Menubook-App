@@ -6,5 +6,6 @@ deploy/**/*.service text eol=lf
 deploy/**/*.timer text eol=lf
 deploy/**/*.yml text eol=lf
 deploy/**/*.html text eol=lf
+deploy/**/*.example text eol=lf
 deploy/**/*.mjs text eol=lf
 deploy/test/fixtures/** binary
