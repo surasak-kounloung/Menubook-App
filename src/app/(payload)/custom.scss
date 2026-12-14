@@ -47,7 +47,9 @@ body {
   font-family: 'Noto Sans Thai', sans-serif;
 }
 
-// Payload styles most text with --font-body, but the date picker (list filters) and form controls carry their own font.
+// Payload styles most text with --font-body, but the toast notifications, the date picker (list filters) and form
+// controls carry their own font.
+[data-sonner-toaster],
 .react-datepicker,
 button,
 input,

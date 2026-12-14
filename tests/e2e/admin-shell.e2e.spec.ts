@@ -122,6 +122,23 @@ test.describe('Back office shell', () => {
     expect(fontRequests.some((url) => new URL(url).pathname.startsWith('/assets/fonts/noto-sans-thai/'))).toBe(true)
   })
 
+  test('toast notifications use Noto Sans Thai too', async ({ page }) => {
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
+    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await waitForHydration(page, '.slide-card__switch')
+    await page.locator('.slide-card').first().locator('.slide-card__switch').click()
+    await page.locator('#action-save').click()
+    await expect(page.locator('[data-sonner-toast]').first()).toBeVisible()
+    expect(await textNotInNotoSansThai(page)).toEqual([])
+
+    await page.reload() // the toast of the save is gone
+    await waitForHydration(page, '.logout-button')
+    await page.locator('.logout-button').click()
+    await expect(page).toHaveURL(/\/admin\/login/)
+    await expect(page.locator('[data-sonner-toast]', { hasText: 'ออกจากระบบเรียบร้อยแล้ว' })).toBeVisible()
+    expect(await textNotInNotoSansThai(page)).toEqual([])
+  })
+
   test('the back office shows the V Square favicon, not the Payload one', async ({ page }) => {
     const iconLinks = () =>
       page.locator('head link[rel~="icon"], head link[rel="apple-touch-icon"]').evaluateAll((links) => links.map((l) => l.getAttribute('href')))
