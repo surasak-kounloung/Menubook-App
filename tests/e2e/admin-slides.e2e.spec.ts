@@ -112,10 +112,14 @@ test.describe('Slide cards', () => {
     // The re-seed deleted the user of the beforeEach login.
     await loginAs(page, fx.adminEmail, fx.password)
     await openSlidePage(page, fx.slidePageId)
-    // Payload closes its nav by default below its large breakpoint; open it with its own toggler.
+    // Payload closes its nav by default below its large breakpoint; open it with its own toggler. The page arrives with
+    // the nav open and Payload folds it a moment later, so look again until it stays open.
     const navOpen = page.locator('.template-default--nav-open')
-    if ((await navOpen.count()) === 0) await page.locator('button.nav-toggler').first().click()
-    await expect(navOpen).toHaveCount(1)
+    await expect(async () => {
+      if ((await navOpen.count()) === 0) await page.locator('button.nav-toggler').first().click()
+      await page.waitForTimeout(500)
+      await expect(navOpen).toHaveCount(1, { timeout: 1 })
+    }).toPass({ timeout: 15_000 })
     await expect(page.locator('.slide-card')).toHaveCount(5)
 
     // Payload animates the content to its narrower width: count only once the grid has made room for the nav
