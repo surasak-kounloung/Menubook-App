@@ -262,7 +262,7 @@ textarea {
 
   &__greeting {
     color: #4a5a70;
-    margin: 0 0 4px;
+    margin: 0 0 30px;
   }
 
   &__heading {
@@ -330,6 +330,11 @@ textarea {
     color: #6b7a90;
     font-size: 13px;
   }
+}
+
+/* Dashboard: Payload sets the widget padding inline, so !important is needed */
+.modular-dashboard .widget {
+  padding: 20px 0 80px !important;
 }
 
 /* Dashboard: Payload's collection cards look like the slide-page cards above them */
@@ -782,3 +787,4 @@ textarea {
 .nav-group__content {
   padding-left: 10px;
 }
+
