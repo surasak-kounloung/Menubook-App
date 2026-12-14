@@ -65,7 +65,7 @@ test('hiding a slide in the back office shows on the public page within 10 secon
   await page.goto('/promotion/')
   const before = (await slideSources(page)).length
   await loginAs(page, adminEmail, TEST_PASSWORD)
-  await page.goto(`/admin/collections/slide-pages/${site.pages.promotion}`)
+  await page.goto(`/vsq-backoffice/collections/slide-pages/${site.pages.promotion}`)
   await waitForHydration(page, '.slide-cards')
   // The slides open as cards: switch the first one off, save.
   const first = page.getByRole('switch', { name: 'แสดงสไลด์ 1', exact: true })

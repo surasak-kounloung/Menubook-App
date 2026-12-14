@@ -2,6 +2,7 @@ import { existsSync, statSync } from 'node:fs'
 
 import { parse } from 'node-html-parser'
 
+import { ADMIN_ROUTE } from '../lib/adminRoute'
 import { classifyLegacyPath, findBookDirs, findLegacyPages } from '../migration/legacy/paths'
 
 export type SiteProblem = { url: string; problem: string }
@@ -10,7 +11,7 @@ export type SiteCheck = { pages: number; images: number; problems: SiteProblem[]
 /** Paths that must answer 404: a missing page, and a missing page inside a book. */
 export const NOT_FOUND_PROBES: readonly string[] = ['/no-such-page/', '/coolyag/no-such-page/']
 
-const ADMIN_LOGIN = '/admin/login'
+const ADMIN_LOGIN = `${ADMIN_ROUTE}/login`
 const IMAGE_PREFIXES = ['/media/', '/assets/']
 const DEFAULT_CONCURRENCY = 8
 

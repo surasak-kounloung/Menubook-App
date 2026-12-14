@@ -46,7 +46,7 @@ describe('slide pages overview loader', () => {
       { code: 'cn', label: '中文', count: 0 },
     ])
     expect(page.coverUrl).toBe(`/media/${imageB.prefix}/${encodeURIComponent(imageB.sizes!.thumb!.filename!)}`)
-    expect(page.href).toBe(`/admin/collections/slide-pages/${page.id}`)
+    expect(page.href).toBe(`/vsq-backoffice/collections/slide-pages/${page.id}`)
     expect(page.title).toBe('promotion (main)')
   })
 

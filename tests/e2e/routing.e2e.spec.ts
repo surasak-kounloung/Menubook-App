@@ -52,10 +52,31 @@ test('a doubled slash never shows a page or a server error', async ({ request })
   if (res.status() === 308) expect(res.headers()['location']).toMatch(/\/promotion\/$/)
 })
 test('admin and API keep their URLs', async ({ request }) => {
-  expect((await get(request, '/admin')).status()).toBeLessThan(400)
+  expect((await get(request, '/vsq-backoffice')).status()).toBeLessThan(400)
   const me = await get(request, '/api/users/me')
   expect(me.status()).toBe(200)
   expect(await me.json()).toHaveProperty('user', null)
+})
+test('the old address of the back office is a missing page like any other', async ({ request }) => {
+  const missing = await get(request, '/nope/')
+  for (const url of ['/admin', '/admin/login', '/admin/collections/books']) {
+    const res = await get(request, url)
+    expect([res.status(), res.headers()['location']], url).toEqual([308, `${url}/`])
+    const page = await get(request, `${url}/`)
+    expect([page.status(), page.headers()['cache-control']], url).toEqual([404, missing.headers()['cache-control']])
+    expect(await page.text()).not.toContain('vsq-backoffice')
+  }
+})
+test('a public page and its scripts do not name the back office', async ({ request, baseURL }) => {
+  const html = await (await get(request, '/promotion/')).text()
+  const scripts = [...html.matchAll(/src="(\/_next\/[^"]+\.js[^"]*)"/g)].map((match) => match[1])
+  expect(scripts.length).toBeGreaterThan(0)
+  expect(html).not.toContain('vsq-backoffice')
+  for (const src of scripts) {
+    const res = await request.get(new URL(src, baseURL).href)
+    expect(res.status(), src).toBe(200)
+    expect((await res.text()).includes('vsq-backoffice'), src).toBe(false)
+  }
 })
 const IMMUTABLE = 'public, max-age=31536000, immutable'
 test('uploaded images are served from their date folder under /media/, including odd filenames', async ({ request }) => {

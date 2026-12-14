@@ -7,7 +7,7 @@ import { makeImage, uploadImage } from '../helpers/images'
 import { getTestPayload } from '../helpers/testPayload'
 
 async function openSlidePage(page: Page, id: number | string): Promise<void> {
-  await page.goto(`/admin/collections/slide-pages/${id}`)
+  await page.goto(`/vsq-backoffice/collections/slide-pages/${id}`)
   await waitForHydration(page, '.slide-cards')
 }
 
@@ -161,7 +161,7 @@ test.describe('Slide cards', () => {
     page.on('request', (r) => {
       if (new URL(r.url()).pathname.startsWith('/api/media')) media.push(r.url())
     })
-    await page.goto(`/admin/collections/slide-pages/${fx.slidePageId}`)
+    await page.goto(`/vsq-backoffice/collections/slide-pages/${fx.slidePageId}`)
     await expect(page.locator('.slide-card')).toHaveCount(12)
     await expect(page.locator('.slide-card__image[src]')).toHaveCount(12)
     expect(media.filter((u) => /\/api\/media\/\d+/.test(u))).toEqual([])
@@ -354,7 +354,7 @@ test.describe('Slide cards', () => {
       let release!: () => void
       const held = new Promise<void>((resolve) => (release = resolve))
       await page.route(
-        (url) => url.pathname === `/admin/collections/slide-pages/${fx.slidePageId}`,
+        (url) => url.pathname === `/vsq-backoffice/collections/slide-pages/${fx.slidePageId}`,
         async (route) => {
           if (route.request().method() === 'POST') await held
           await route.continue()
@@ -484,7 +484,7 @@ test.describe('Slide cards', () => {
 
     test('a language with no slides offers adding and leaves Thai alone', async ({ page }) => {
       // Review Focus 4
-      await page.goto(`/admin/collections/slide-pages/${fx.slidePageId}?locale=en`)
+      await page.goto(`/vsq-backoffice/collections/slide-pages/${fx.slidePageId}?locale=en`)
       await waitForHydration(page, '.slide-cards')
       const empty = page.locator('.slide-cards__empty')
       await expect(empty).toContainText('ยังไม่มีสไลด์ในภาษานี้')
@@ -554,7 +554,7 @@ test.describe('Slide cards', () => {
       const held = new Promise<void>((resolve) => (release = resolve))
       let holding = 0
       await page.route(
-        (url) => url.pathname === `/admin/collections/slide-pages/${fx.slidePageId}` && url.searchParams.get('locale') === 'en',
+        (url) => url.pathname === `/vsq-backoffice/collections/slide-pages/${fx.slidePageId}` && url.searchParams.get('locale') === 'en',
         async (route) => {
           if (route.request().method() === 'GET') {
             holding++

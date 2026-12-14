@@ -14,10 +14,10 @@ Digital menu back office (Payload CMS) and public pages, built on Next.js 16 and
 npm install
 cp .env.example .env        # then set PAYLOAD_SECRET to a random 32-byte hex string
 docker compose up -d        # Postgres 17 on 127.0.0.1:5433 (databases: menubook, menubook_test)
-npm run dev                 # http://localhost:3000, admin at /admin
+npm run dev                 # http://localhost:3000, admin at /vsq-backoffice
 ```
 
-The first administrator: open `/admin` on an empty database and register. The first user registered
+The first administrator: open `/vsq-backoffice` on an empty database and register. The first user registered
 becomes an administrator (`admin`); every later user is created by an administrator and is an
 editor (`editor`) unless the administrator chooses otherwise. The last administrator can be neither
 deleted nor changed to an editor.
@@ -271,11 +271,11 @@ npm run test:visual -- -g "promotion"    # เฉพาะบางรายก�
   ตั้งตัวแปรนี้เป็นโฟลเดอร์สำเนาของ `wp-content/uploads` เพื่อให้นำเข้ารูปเหล่านั้นและตอบคำขอ `https://www.example.com/wp-content/uploads/*` จากโฟลเดอร์นี้ (ไม่ได้เรียกเว็บจริง)
   ถ้าไม่ตั้ง การเทียบภาพและการเทียบผลกรองของสามหน้านี้ถูกข้าม แต่ยังตรวจว่า App ตอบ 200 ครบทุกหน้า
 
-## ใช้งานหลังบ้าน (/admin)
+## ใช้งานหลังบ้าน (/vsq-backoffice)
 
 สรุปสำหรับพนักงานสาขาที่แก้สไลด์โปรโมชั่น ส่งต่อให้พนักงานได้ทั้งหัวข้อ
 
-- **เปิดหน้าสไลด์:** เข้าสู่ระบบที่ `/admin` หน้าแรกมีส่วน "หน้าสไลด์" แสดงทุกหน้าสไลด์พร้อมรูปปกและจำนวนสไลด์ของแต่ละภาษา
+- **เปิดหน้าสไลด์:** เข้าสู่ระบบที่ `/vsq-backoffice` หน้าแรกมีส่วน "หน้าสไลด์" แสดงทุกหน้าสไลด์พร้อมรูปปกและจำนวนสไลด์ของแต่ละภาษา
   กดการ์ดของหน้านั้นเพื่อเปิดหน้าแก้ (หรือเลือก "หน้าสไลด์" ในเมนูซ้าย) การ์ดสไลด์อยู่บนสุดของหน้าแก้ ช่องข้อมูลของหน้า (สมุด, slug, ภาษาที่เปิดใช้, SEO) อยู่ใต้การ์ด
 - **แถบธงภาษา (ไทย / English / 中文) ที่แถบบน:** ปุ่มพื้นขาวคือภาษาที่กำลังแก้ บรรทัดสรุปเหนือการ์ดก็บอก "กำลังแก้ภาษา…"
   สไลด์ของแต่ละภาษาแก้แยกกัน ไม่จำเป็นต้องมีจำนวนหรือลำดับเท่ากัน ทุกอย่างที่ทำบนการ์ดมีผลเฉพาะภาษาที่เปิดอยู่

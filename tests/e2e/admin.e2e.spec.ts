@@ -11,7 +11,7 @@ test.describe('Back office presentation', () => {
 
   // Whole menu items, selected by href (collection or global links), never by substring of the sidebar text.
   const menuItems = (page: Page) =>
-    page.locator('nav.nav__wrap a[href^="/admin/collections/"], nav.nav__wrap a[href^="/admin/globals/"]').allInnerTexts()
+    page.locator('nav.nav__wrap a[href^="/vsq-backoffice/collections/"], nav.nav__wrap a[href^="/vsq-backoffice/globals/"]').allInnerTexts()
   const groupHeadings = (page: Page) => page.locator('nav.nav__wrap button').allInnerTexts()
   const trimmed = (items: string[]) => items.map((item) => item.trim())
 
@@ -33,7 +33,7 @@ test.describe('Back office presentation', () => {
 
   test('slide rows show a thumbnail, the filename and the hidden state', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
-    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await page.goto(`/vsq-backoffice/collections/slide-pages/${fixtures.slidePageId}`)
     // The slides open as cards, in slide order; the full filename is in the title of the shortened name.
     await expect(page.locator('.slide-card')).toHaveCount(2)
     for (const [index, name] of fixtures.filenames.entries()) {
@@ -49,7 +49,7 @@ test.describe('Back office presentation', () => {
 
   test('yes/no columns read enable or disable, not จริง or เท็จ', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
-    await page.goto('/admin/collections/books')
+    await page.goto('/vsq-backoffice/collections/books')
     // The only seeded book is the root book, so its "is root" cell reads enable.
     await expect(page.locator('.bool-cell')).toHaveText(['enable'])
     await expect(page.locator('.table')).not.toContainText(/จริง|เท็จ/)

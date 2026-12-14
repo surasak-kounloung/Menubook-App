@@ -17,7 +17,7 @@ test.describe('Back office shell', () => {
   })
 
   test('login page shows the logo on dark blue', async ({ page }) => {
-    await page.goto('/admin/login')
+    await page.goto('/vsq-backoffice/login')
     const logo = page.locator('img[src="/assets/images/logo-vsq.png"]').first()
     await expect(logo).toBeVisible()
     const logoSize = (await logo.boundingBox())!
@@ -54,19 +54,19 @@ test.describe('Back office shell', () => {
     })
 
   test('the logo always has a navy backdrop (login and verify pages)', async ({ page }) => {
-    await page.goto('/admin/login')
+    await page.goto('/vsq-backoffice/login')
     const logo = page.locator('img[src="/assets/images/logo-vsq.png"]').first()
     await expect(logo).toBeVisible()
     expect(await nearestBackdrop(logo)).toBe('rgb(31, 63, 107)')
 
-    await page.goto('/admin/users/verify/x')
+    await page.goto('/vsq-backoffice/users/verify/x')
     const verifyLogo = page.locator('.template-minimal img[src="/assets/images/logo-vsq.png"]').first()
     await expect(verifyLogo).toBeVisible()
     expect(await nearestBackdrop(verifyLogo)).toBe('rgb(31, 63, 107)')
   })
 
   test('other minimal-template pages keep a white card with dark text', async ({ page }) => {
-    await page.goto('/admin/forgot')
+    await page.goto('/vsq-backoffice/forgot')
     const heading = page.locator('.template-minimal h1').first()
     await expect(heading).toBeVisible()
     const wrap = page.locator('.template-minimal__wrap')
@@ -96,14 +96,14 @@ test.describe('Back office shell', () => {
       if (req.resourceType() === 'font') fontRequests.push(req.url())
     })
 
-    await page.goto('/admin/login')
+    await page.goto('/vsq-backoffice/login')
     await expect(page.locator('form.login__form')).toBeVisible()
     expect(await textNotInNotoSansThai(page)).toEqual([])
 
     await loginAs(page, fixtures.adminEmail, fixtures.password)
     expect(await textNotInNotoSansThai(page)).toEqual([])
 
-    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await page.goto(`/vsq-backoffice/collections/slide-pages/${fixtures.slidePageId}`)
     await waitForHydration(page, '.slide-card__switch')
     expect(await textNotInNotoSansThai(page)).toEqual([])
 
@@ -124,7 +124,7 @@ test.describe('Back office shell', () => {
 
   test('toast notifications use Noto Sans Thai too', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
-    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await page.goto(`/vsq-backoffice/collections/slide-pages/${fixtures.slidePageId}`)
     await waitForHydration(page, '.slide-card__switch')
     await page.locator('.slide-card').first().locator('.slide-card__switch').click()
     await page.locator('#action-save').click()
@@ -134,7 +134,7 @@ test.describe('Back office shell', () => {
     await page.reload() // the toast of the save is gone
     await waitForHydration(page, '.logout-button')
     await page.locator('.logout-button').click()
-    await expect(page).toHaveURL(/\/admin\/login/)
+    await expect(page).toHaveURL(/\/vsq-backoffice\/login/)
     await expect(page.locator('[data-sonner-toast]', { hasText: 'ออกจากระบบเรียบร้อยแล้ว' })).toBeVisible()
     expect(await textNotInNotoSansThai(page)).toEqual([])
   })
@@ -142,7 +142,7 @@ test.describe('Back office shell', () => {
   test('the back office shows the V Square favicon, not the Payload one', async ({ page }) => {
     const iconLinks = () =>
       page.locator('head link[rel~="icon"], head link[rel="apple-touch-icon"]').evaluateAll((links) => links.map((l) => l.getAttribute('href')))
-    await page.goto('/admin/login')
+    await page.goto('/vsq-backoffice/login')
     await expect(page.locator('form.login__form')).toBeVisible()
     expect(await iconLinks()).toEqual(['/assets/images/favicon-vsq.ico'])
     // After the in-app move from the login page, Next.js puts the new page's head tags in a moment later.
@@ -155,7 +155,7 @@ test.describe('Back office shell', () => {
   test('admin uses the light theme and the nav brand', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-    await expect(page.locator('nav.nav__wrap').getByRole('link', { name: /Menubook/ })).toHaveAttribute('href', '/admin')
+    await expect(page.locator('nav.nav__wrap').getByRole('link', { name: /Menubook/ })).toHaveAttribute('href', '/vsq-backoffice')
     const navBg = await page.locator('.nav').evaluate((el) => getComputedStyle(el).backgroundColor)
     expect(navBg).toBe('rgb(31, 63, 107)')
     // The group headings (เนื้อหา, คลังรูป, ระบบ) are muted against the menu items.
@@ -173,7 +173,7 @@ test.describe('Back office shell', () => {
       { width: 390, label: false },
     ]) {
       await page.setViewportSize({ width, height: 700 })
-      for (const url of ['/admin', `/admin/collections/slide-pages/${fixtures.slidePageId}`]) {
+      for (const url of ['/vsq-backoffice', `/vsq-backoffice/collections/slide-pages/${fixtures.slidePageId}`]) {
         await page.goto(url)
         await waitForHydration(page, '.logout-button')
         await expect(logout).toBeInViewport({ ratio: 1 })
@@ -193,10 +193,10 @@ test.describe('Back office shell', () => {
     }
 
     await logout.click()
-    await expect(page).toHaveURL(/\/admin\/login/)
+    await expect(page).toHaveURL(/\/vsq-backoffice\/login/)
     // The session is really over: the back office asks for the password again.
-    await page.goto('/admin')
-    await expect(page).toHaveURL(/\/admin\/login/)
+    await page.goto('/vsq-backoffice')
+    await expect(page).toHaveURL(/\/vsq-backoffice\/login/)
     await expect(page.locator('form.login__form')).toBeVisible()
   })
 
@@ -219,9 +219,9 @@ test.describe('Back office shell', () => {
     expect(button.y).toBeGreaterThan(lastItem.y + lastItem.height)
 
     await logout.click()
-    await expect(page).toHaveURL(/\/admin\/login/)
-    await page.goto('/admin')
-    await expect(page).toHaveURL(/\/admin\/login/)
+    await expect(page).toHaveURL(/\/vsq-backoffice\/login/)
+    await page.goto('/vsq-backoffice')
+    await expect(page).toHaveURL(/\/vsq-backoffice\/login/)
   })
 
   test('while logging out, the swan floats on moving water', async ({ page }) => {
@@ -270,11 +270,11 @@ test.describe('Back office shell', () => {
     await expect(overlay.locator('.loading-overlay__bar').first()).toHaveCSS('animation-name', 'none')
 
     release()
-    await expect(page).toHaveURL(/\/admin\/login/)
+    await expect(page).toHaveURL(/\/vsq-backoffice\/login/)
     await expect(page.locator('form.login__form')).toBeVisible()
   })
 
-  test('opening /admin/logout by its address shows no flash of white', async ({ page }) => {
+  test('opening /vsq-backoffice/logout by its address shows no flash of white', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
     let release = () => {}
     const held = new Promise<void>((resolve) => (release = resolve))
@@ -282,19 +282,19 @@ test.describe('Back office shell', () => {
       await held
       await route.continue()
     })
-    await page.goto('/admin/logout')
+    await page.goto('/vsq-backoffice/logout')
     // Payload takes the whole page away until it has asked the server who is logged in.
     await expect(page.locator('.template-minimal')).toHaveCount(0)
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(31, 63, 107)')
     expect((await page.locator('body').boundingBox())!.height).toBe(page.viewportSize()!.height)
     release()
-    await expect(page).toHaveURL(/\/admin\/login/)
+    await expect(page).toHaveURL(/\/vsq-backoffice\/login/)
     await expect(page.locator('form.login__form')).toBeVisible()
   })
 
   test('logging out with unsaved changes asks first', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
-    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await page.goto(`/vsq-backoffice/collections/slide-pages/${fixtures.slidePageId}`)
     await waitForHydration(page, '.logout-button')
     await page.fill('#field-slug', 'promotion-x') // any edit makes the form modified
     await page.locator('.logout-button').click()
@@ -308,7 +308,7 @@ test.describe('Back office shell', () => {
 
   test("the save button keeps Payload's disabled look until something changes", async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
-    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await page.goto(`/vsq-backoffice/collections/slide-pages/${fixtures.slidePageId}`)
     await waitForHydration(page, '.slide-card__switch')
     const save = page.locator('#action-save')
     await expect(save).toBeDisabled()
@@ -323,7 +323,7 @@ test.describe('Back office shell', () => {
 
   test('the header icon shows the whole logo, and the open menu item is lighter blue', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
-    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await page.goto(`/vsq-backoffice/collections/slide-pages/${fixtures.slidePageId}`)
 
     // graphics.Icon: the logo shown 28px high, in its own proportions, in its navy box, not squeezed into Payload's 18px home link.
     const icon = page.locator('.step-nav__home img[src="/assets/images/logo-vsq.png"]')
@@ -340,7 +340,7 @@ test.describe('Back office shell', () => {
 
   test('the flag bar replaces the language menu on every admin page', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
-    for (const url of ['/admin', '/admin/collections/reviews', `/admin/collections/slide-pages/${fixtures.slidePageId}`]) {
+    for (const url of ['/vsq-backoffice', '/vsq-backoffice/collections/reviews', `/vsq-backoffice/collections/slide-pages/${fixtures.slidePageId}`]) {
       await page.goto(url)
       await expect(page.locator('.locale-flags__item')).toHaveCount(3)
       await expect(page.locator('.app-header__localizer')).toBeHidden()
@@ -350,7 +350,7 @@ test.describe('Back office shell', () => {
 
   test('a flag switches the language', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
-    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await page.goto(`/vsq-backoffice/collections/slide-pages/${fixtures.slidePageId}`)
     await waitForHydration(page, '.locale-flags__item[data-locale="en"]')
     await page.locator('.locale-flags__item[data-locale="en"]').click()
     await expect(page).toHaveURL(/[?&]locale=en/)
@@ -359,7 +359,7 @@ test.describe('Back office shell', () => {
 
   test('switching language with unsaved changes asks first', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
-    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await page.goto(`/vsq-backoffice/collections/slide-pages/${fixtures.slidePageId}`)
     await page.fill('#field-slug', 'promotion-x') // any edit makes the form modified
     await page.locator('.locale-flags__item[data-locale="cn"]').click()
     await expect(page.getByText('ออกโดยไม่บันทึก')).toBeVisible()
@@ -378,6 +378,6 @@ test.describe('Back office shell', () => {
     await expect(card).toContainText('promotion (main)')
     await expect(card).toContainText('ไทย 2')
     await card.click()
-    await expect(page).toHaveURL(new RegExp(`/admin/collections/slide-pages/${fixtures.slidePageId}`))
+    await expect(page).toHaveURL(new RegExp(`/vsq-backoffice/collections/slide-pages/${fixtures.slidePageId}`))
   })
 })

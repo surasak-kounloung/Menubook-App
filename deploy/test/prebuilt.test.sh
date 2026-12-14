@@ -5,7 +5,7 @@
 # npm ci and no build, against a throwaway postgres:17 on a throwaway internal network (no internet), with a
 # test-only .env of dummy values (never the real .env).
 # Checks: the package carries a real domain instead of example.com, sharp loads, check:env, payload migrate, create-admin, the app started with the ExecStart of the package's
-# menubook.service answers 200 on /api/users/me and /admin/login, and 404 on / and on a missing page with a
+# menubook.service answers 200 on /api/users/me and /vsq-backoffice/login, and 404 on / and on a missing page with a
 # trailing slash while the database has no page; with --import, 200 on the pages.
 # Prints the anonymous memory peak of each memory-heavy step, run alone: "anon" in the app container's memory.stat,
 # sampled every second (the measure release.sh uses). Probes and check:site run in a second
@@ -259,8 +259,8 @@ exec_start="$(as_mb "$app" "sed -n 's/^ExecStart=//p' deploy/systemd/menubook.se
 echo "เริ่ม app ด้วย ExecStart ของ menubook.service: $exec_start"
 mem_start "$app"
 app_start
-probe start1 /api/users/me /admin/login / /no-such-page/
-expect_200 start1 "ฐานข้อมูลหลัง migrate" /api/users/me /admin/login
+probe start1 /api/users/me /vsq-backoffice/login / /no-such-page/
+expect_200 start1 "ฐานข้อมูลหลัง migrate" /api/users/me /vsq-backoffice/login
 # The database has no page yet, so every public page is a 404 that the page itself renders (getPageView finds
 # nothing, then notFound()): / here, 200 only after the import. A public URL with a trailing slash goes through the
 # beforeFiles rewrite in next.config.ts first.
@@ -315,8 +315,8 @@ if [ -n "$legacy" ]; then
   echo "--- next start หลังนำเข้า และ check:site"
   mem_start "$app"
   app_start
-  probe start2 /api/users/me / /en/ /admin/login
-  expect_200 start2 "หลังนำเข้า" /api/users/me / /en/ /admin/login
+  probe start2 /api/users/me / /en/ /vsq-backoffice/login
+  expect_200 start2 "หลังนำเข้า" /api/users/me / /en/ /vsq-backoffice/login
   mem_start "$cli"
   start=$SECONDS
   rc=0

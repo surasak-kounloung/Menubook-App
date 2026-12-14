@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url'
 import { th } from '@payloadcms/translations/languages/th'
 import sharp from 'sharp'
 
+import { ADMIN_ROUTE } from './lib/adminRoute'
 import { isDevDatabase } from './lib/database'
 import { FAVICON_URL } from './lib/favicon'
 import { dateFolderStorage } from './lib/mediaStorage'
@@ -28,6 +29,7 @@ const dirname = path.dirname(filename)
 const databaseUrl = process.env.DATABASE_URL || ''
 
 export default buildConfig({
+  routes: { admin: ADMIN_ROUTE },
   admin: {
     user: Users.slug,
     theme: 'light',

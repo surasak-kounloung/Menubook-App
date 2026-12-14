@@ -48,8 +48,9 @@ function isDecodable(pathname: string): boolean {
   }
 }
 
-// Everything except /admin, /api, /_next, /media and /assets (whole first segments only). The slash rewrite in
-// next.config.ts leaves out the same first segments: change both together.
+// Everything except the back office (ADMIN_ROUTE in src/lib/adminRoute.ts; Next.js wants a literal here), /api, /_next,
+// /media and /assets (whole first segments only). The slash rewrite in next.config.ts leaves out the same first segments:
+// change both together.
 export const config = {
-  matcher: ['/((?!(?:admin|api|_next|media|assets)(?:/|$)).*)'],
+  matcher: ['/((?!(?:vsq-backoffice|api|_next|media|assets)(?:/|$)).*)'],
 }

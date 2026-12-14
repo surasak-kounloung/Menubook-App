@@ -24,7 +24,7 @@ function fakeSite(over: Record<string, Answer> = {}): { fetch: typeof fetch; req
     '/': { body: HOME },
     '/en/': { body: '<img src="/media/a-1234abcd-slide.webp">' },
     '/promotion/': {},
-    '/admin/login': { cacheControl: 'private' },
+    '/vsq-backoffice/login': { cacheControl: 'private' },
     '/media/a-1234abcd-slide.webp': {},
     '/media/bg-1234abcd-slide.webp': {},
     '/assets/images/icon-close.png': {},
@@ -124,7 +124,7 @@ describe('reports', () => {
     ['a page the browser may keep', { '/promotion/': { cacheControl: 'public, max-age=600' } }, '/promotion/', 'Cache-Control'],
     ['a missing image', { '/media/bg-1234abcd-slide.webp': { status: 404 } }, '/media/bg-1234abcd-slide.webp', '404'],
     ['a probe that should be missing', { '/no-such-page/': {} }, '/no-such-page/', '404'],
-    ['a back office that does not answer', { '/admin/login': { status: 500 } }, '/admin/login', '500'],
+    ['a back office that does not answer', { '/vsq-backoffice/login': { status: 500 } }, '/vsq-backoffice/login', '500'],
   ])('%s', async (_name, over, url, words) => {
     const { problems } = await check(fakeSite(over))
     expect(problems).toHaveLength(1)
@@ -140,8 +140,8 @@ describe('reports', () => {
   })
 
   it('names where a redirect goes', async () => {
-    const { problems } = await check(fakeSite({ '/admin/login': { status: 307, location: '/admin/create-first-user' } }))
-    expect(problems).toEqual([{ url: '/admin/login', problem: expect.stringContaining('ตอบ 307 ไปที่ /admin/create-first-user') }])
+    const { problems } = await check(fakeSite({ '/vsq-backoffice/login': { status: 307, location: '/vsq-backoffice/create-first-user' } }))
+    expect(problems).toEqual([{ url: '/vsq-backoffice/login', problem: expect.stringContaining('ตอบ 307 ไปที่ /vsq-backoffice/create-first-user') }])
   })
 
   it('counts an absolute image URL on the same origin as in the system, and resolves relative ones against the page', async () => {

@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 
+import { ADMIN_ROUTE } from '@/lib/adminRoute'
 import { pickImage } from '@/lib/mediaUrl'
 import type { Media, User } from '@/payload-types'
 
@@ -57,7 +58,7 @@ export async function loadSlidePagesOverview(payload: Payload, user: User): Prom
     return {
       id: doc.id,
       title: typeof title === 'string' ? title : String((title as Record<string, string> | null)?.th ?? doc.id),
-      href: `/admin/collections/slide-pages/${doc.id}`,
+      href: `${ADMIN_ROUTE}/collections/slide-pages/${doc.id}`,
       counts: locales.map((locale) => ({
         code: locale.code,
         label: typeof locale.label === 'string' ? locale.label : locale.code,

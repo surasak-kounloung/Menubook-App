@@ -139,12 +139,12 @@ export async function saveDocument(page: Page): Promise<void> {
 
 /** Logs in through the login form; waits for the sidebar nav, which does not depend on the UI language. */
 export async function loginAs(page: Page, email: string, password: string): Promise<void> {
-  await page.goto('/admin/login')
+  await page.goto('/vsq-backoffice/login')
   await page.fill('#field-email', email)
   await page.fill('#field-password', password)
   await page.click('button[type="submit"]')
-  await page.waitForURL(/\/admin\/?$/)
-  await expect(page.locator('nav.nav__wrap a[href^="/admin/collections/"]').first()).toBeVisible()
+  await page.waitForURL(/\/vsq-backoffice\/?$/)
+  await expect(page.locator('nav.nav__wrap a[href^="/vsq-backoffice/collections/"]').first()).toBeVisible()
 }
 
 /** Seeds the pages used by the routing tests and uploads two images with awkward filenames. */

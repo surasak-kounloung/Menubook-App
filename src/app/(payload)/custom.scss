@@ -195,7 +195,7 @@ textarea {
 }
 
 /*
- * The wait while logging out (/admin/logout): the swan of the logo floats on moving water. Payload draws five bars and a
+ * The wait while logging out (<back office>/logout): the swan of the logo floats on moving water. Payload draws five bars and a
  * text; the first three bars are the waves here. Only inside `.logout`: the same overlay also serves other pages.
  */
 .logout .loading-overlay {
@@ -304,7 +304,7 @@ textarea {
   }
 }
 
-/* Opened by its address, /admin/logout is empty for a moment: Payload draws no page until it has asked the server who is
+/* Opened by its address, the log-out page is empty for a moment: Payload draws no page until it has asked the server who is
    logged in. Navy then, like the pages before and after it, not a flash of white. */
 body:not(:has(.template-default, .template-minimal)) {
   background: var(--mb-navy);
