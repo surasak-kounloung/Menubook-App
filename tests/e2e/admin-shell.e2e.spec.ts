@@ -145,6 +145,82 @@ test.describe('Back office shell', () => {
     await expect(page.locator('.nav-group__label').first()).toHaveCSS('opacity', '0.7')
   })
 
+  test('the header has a log-out button, in view at every width, that ends the session', async ({ page }) => {
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
+    const logout = page.locator('.app-header').getByRole('link', { name: 'ออกจากระบบ' })
+    // Payload folds the menu (and the log-out button in it) away up to 1440px, so the header must show the button there too.
+    for (const { width, label } of [
+      { width: 1600, label: true },
+      { width: 1366, label: true },
+      { width: 900, label: true },
+      { width: 390, label: false },
+    ]) {
+      await page.setViewportSize({ width, height: 700 })
+      for (const url of ['/admin', `/admin/collections/slide-pages/${fixtures.slidePageId}`]) {
+        await page.goto(url)
+        await waitForHydration(page, '.logout-button')
+        await expect(logout).toBeInViewport({ ratio: 1 })
+        await expect(logout.locator('.logout-button__label')).toBeVisible({ visible: label })
+        // Nothing in the header covers it or cuts it off, and it leaves the flags and the account picture whole.
+        const flags = ['th', 'en', 'cn'].map((code) => `.locale-flags__item[data-locale="${code}"]`)
+        for (const selector of ['.logout-button', ...flags, '.app-header__account']) {
+          const uncovered = await page.locator(selector).evaluate((el) => {
+            const { left, right, top, bottom } = el.getBoundingClientRect()
+            return [0.1, 0.3, 0.5, 0.7, 0.9].every((at) =>
+              el.contains(document.elementFromPoint(left + (right - left) * at, (top + bottom) / 2)),
+            )
+          })
+          expect(uncovered, `${selector} at ${width}px on ${url}`).toBe(true)
+        }
+      }
+    }
+
+    await logout.click()
+    await expect(page).toHaveURL(/\/admin\/login/)
+    // The session is really over: the back office asks for the password again.
+    await page.goto('/admin')
+    await expect(page).toHaveURL(/\/admin\/login/)
+    await expect(page.locator('form.login__form')).toBeVisible()
+  })
+
+  test('the menu ends with a log-out button, icon and text, that ends the session', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 }) // wider than 1440px: Payload leaves the menu open
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
+    await waitForHydration(page, '.nav__log-out')
+    const logout = page.locator('.nav').getByRole('link', { name: 'ออกจากระบบ' })
+    await expect(logout).toHaveCount(1)
+    await expect(logout).toHaveText('ออกจากระบบ')
+    await expect(logout).toBeInViewport({ ratio: 1 })
+    // It reads as a button: a filled, outlined box as wide as the menu items, below the last of them.
+    await expect(logout).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.1)')
+    await expect(logout).toHaveCSS('border-top-width', '1px')
+    await expect(logout).toHaveCSS('color', 'rgb(255, 255, 255)')
+    const button = (await logout.boundingBox())!
+    const lastItem = (await page.locator('.nav .nav__link').last().boundingBox())!
+    const menu = (await page.locator('nav.nav__wrap').boundingBox())!
+    expect(button.width).toBeCloseTo(menu.width, 0)
+    expect(button.y).toBeGreaterThan(lastItem.y + lastItem.height)
+
+    await logout.click()
+    await expect(page).toHaveURL(/\/admin\/login/)
+    await page.goto('/admin')
+    await expect(page).toHaveURL(/\/admin\/login/)
+  })
+
+  test('logging out with unsaved changes asks first', async ({ page }) => {
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
+    await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
+    await waitForHydration(page, '.logout-button')
+    await page.fill('#field-slug', 'promotion-x') // any edit makes the form modified
+    await page.locator('.logout-button').click()
+    await expect(page.getByText('ออกโดยไม่บันทึก')).toBeVisible()
+    await page.getByRole('button', { name: 'อยู่หน้านี้ต่อ' }).click()
+    await expect(page.locator('#field-slug')).toHaveValue('promotion-x')
+    // Still logged in, and nothing was saved.
+    await page.reload()
+    await expect(page.locator('#field-slug')).toHaveValue('promotion')
+  })
+
   test("the save button keeps Payload's disabled look until something changes", async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
     await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)

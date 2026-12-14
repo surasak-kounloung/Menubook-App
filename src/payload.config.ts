@@ -32,13 +32,15 @@ export default buildConfig({
     user: Users.slug,
     theme: 'light',
     components: {
-      actions: ['/components/admin/LocaleFlags#LocaleFlags'],
+      // Payload shows these in reverse: the flags, then the log-out button next to the account picture.
+      actions: ['/components/admin/LogoutButton#LogoutButton', '/components/admin/LocaleFlags#LocaleFlags'],
       graphics: {
         Logo: '/components/admin/graphics#AdminLogo',
         Icon: '/components/admin/graphics#AdminIcon',
       },
       beforeDashboard: ['/components/admin/SlidePagesOverview#SlidePagesOverview'],
       beforeNavLinks: ['/components/admin/graphics#NavBrand'],
+      logout: { Button: '/components/admin/LogoutButton#NavLogoutButton' },
     },
     importMap: {
       baseDir: path.resolve(dirname),

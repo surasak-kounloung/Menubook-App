@@ -102,6 +102,37 @@ textarea {
   .nav__link-indicator {
     display: none;
   }
+
+  // The log-out button at the foot of the menu, as wide as the menu.
+  .nav__controls {
+    width: 100%;
+  }
+
+  .nav__log-out {
+    align-items: center;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 10px;
+    color: #fff;
+    display: flex;
+    font-weight: 500;
+    gap: 8px;
+    justify-content: center;
+    padding: 8px 12px;
+    text-decoration: none;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: rgba(255, 255, 255, 0.6);
+    }
+
+    svg {
+      display: block;
+      flex: none;
+      height: 20px;
+      width: 20px;
+    }
+  }
 }
 
 /* Header icon (graphics.Icon): the logo in its navy box is wider and taller than Payload's 18px home link. */
@@ -252,6 +283,65 @@ textarea {
 
     &__code {
       display: inline;
+    }
+
+    &__item {
+      gap: 4px;
+      padding: 4px 6px;
+    }
+  }
+}
+
+/* The flags and the log-out button always show whole: Payload cuts this box to 300px (tablet) and 150px (phone). */
+.app-header__actions {
+  max-width: none;
+}
+
+// On a phone the page name gives way to them, not the logo in front of it.
+@media (max-width: 767px) {
+  .app-header__step-nav-wrapper {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .step-nav__home {
+    flex: none;
+  }
+}
+
+/* Log-out button in the header, between the flags and the account picture */
+.logout-button {
+  align-items: center;
+  border: 1px solid #c3ccd8;
+  border-radius: 10px;
+  color: #4a5a70;
+  display: inline-flex;
+  gap: 6px;
+  padding: 5px 12px 5px 8px;
+  text-decoration: none;
+
+  &:hover {
+    background: #e8ecf2;
+    color: var(--mb-navy);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mb-primary);
+    outline-offset: 2px;
+  }
+
+  svg {
+    display: block;
+    flex: none;
+    height: 20px;
+    width: 20px;
+  }
+
+  @media (max-width: 767px) {
+    padding: 5px;
+
+    &__label {
+      display: none;
     }
   }
 }
