@@ -67,7 +67,14 @@ export default buildConfig({
     fallbackLanguage: 'th',
     // `version.preview`: the back office's link to the public page of the document being edited.
     // `general.true`/`general.false`: what yes/no fields show in lists and filters (Payload's Thai is จริง/เท็จ).
-    translations: { th: { general: { true: 'enable', false: 'disable' }, version: { preview: 'ดูหน้าเว็บ' } } },
+    // `authentication.loggingOut`: the text while logging out (Payload's Thai is the same as the button's, ออกจากระบบ...).
+    translations: {
+      th: {
+        authentication: { loggingOut: 'กำลังออกจากระบบ...' },
+        general: { true: 'enable', false: 'disable' },
+        version: { preview: 'ดูหน้าเว็บ' },
+      },
+    },
   },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',

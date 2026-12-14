@@ -192,6 +192,122 @@ textarea {
   }
 }
 
+/*
+ * The wait while logging out (/admin/logout): the swan of the logo floats on moving water. Payload draws five bars and a
+ * text; the first three bars are the waves here. Only inside `.logout`: the same overlay also serves other pages.
+ */
+.logout .loading-overlay {
+  --water: 44%; // height of the water
+
+  // The sky. Opaque, so the empty white card of the page does not show through.
+  &::after {
+    background: linear-gradient(#152c4d, #28528a 60%);
+    opacity: 1;
+  }
+
+  // The swan, its feet just under the surface.
+  &::before {
+    animation: mb-float 3.2s ease-in-out infinite;
+    background: url('/assets/images/logo-vsq.png') center / contain no-repeat;
+    bottom: calc(var(--water) - 34px);
+    content: '';
+    height: 168px;
+    left: calc(50% - 84px);
+    position: absolute;
+    width: 168px;
+  }
+
+  .loading-overlay__bars {
+    bottom: 0;
+    display: block;
+    height: var(--water);
+    left: 0;
+    overflow: hidden;
+    position: absolute;
+    width: 100%;
+  }
+
+  // A wave repeats every 720px and moves by exactly one repeat, so the loop has no seam.
+  .loading-overlay__bar {
+    animation: mb-wave 11s linear infinite;
+    background: var(--wave) 0 0 / 720px 1400px repeat-x;
+    bottom: 0;
+    height: auto;
+    left: 0;
+    position: absolute;
+    top: 0;
+    transform: none;
+    width: calc(100% + 720px);
+
+    &:nth-child(1) {
+      --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='1400'%3E%3Cpath fill='%235badff' fill-opacity='.2' d='M0 16C120 0 240 0 360 16S600 32 720 16V1400H0Z'/%3E%3C/svg%3E");
+    }
+
+    &:nth-child(2) {
+      --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='1400'%3E%3Cpath fill='%232f6fd0' fill-opacity='.45' d='M0 16C120 32 240 32 360 16S600 0 720 16V1400H0Z'/%3E%3C/svg%3E");
+      animation-direction: reverse;
+      animation-duration: 8s;
+      top: 18px;
+    }
+
+    &:nth-child(3) {
+      --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='1400'%3E%3Cpath fill='%231f3f6b' fill-opacity='.55' d='M0 16C120 0 240 0 360 16S600 32 720 16V1400H0Z'/%3E%3C/svg%3E");
+      animation-duration: 6s;
+      top: 46px;
+    }
+
+    &:nth-child(n + 4) {
+      display: none;
+    }
+  }
+
+  .loading-overlay__text {
+    color: #fff;
+    font-size: 17px;
+    font-weight: 500;
+    left: 0;
+    letter-spacing: 0;
+    line-height: 28px;
+    margin: 0;
+    position: absolute;
+    text-align: center;
+    text-transform: none;
+    top: calc(100% - var(--water) + 92px);
+    width: 100%;
+  }
+
+  // Staff who turned animations off in their system: a still picture.
+  @media (prefers-reduced-motion: reduce) {
+    &::before,
+    .loading-overlay__bar {
+      animation: none;
+    }
+  }
+}
+
+@keyframes mb-wave {
+  to {
+    transform: translateX(-720px);
+  }
+}
+
+@keyframes mb-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.2deg);
+  }
+
+  50% {
+    transform: translateY(-9px) rotate(1.2deg);
+  }
+}
+
+/* Opened by its address, /admin/logout is empty for a moment: Payload draws no page until it has asked the server who is
+   logged in. Navy then, like the pages before and after it, not a flash of white. */
+body:not(:has(.template-default, .template-minimal)) {
+  background: var(--mb-navy);
+}
+
 /* The sticky document controls bar (save, preview) is solid white: Payload's 30% tint let scrolled content show through. */
 .doc-controls::before {
   background: #fff;

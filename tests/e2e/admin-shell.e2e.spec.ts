@@ -207,6 +207,74 @@ test.describe('Back office shell', () => {
     await expect(page).toHaveURL(/\/admin\/login/)
   })
 
+  test('while logging out, the swan floats on moving water', async ({ page }) => {
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
+    // The page is gone in a moment: hold the server's answer to look at it.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route('**/api/users/logout**', async (route) => {
+      await held
+      await route.continue()
+    })
+    await waitForHydration(page, '.logout-button')
+    await page.locator('.logout-button').click()
+    const overlay = page.locator('.logout .loading-overlay')
+    const text = overlay.locator('.loading-overlay__text')
+    await expect(text).toHaveText('กำลังออกจากระบบ...')
+
+    for (const size of [{ width: 1366, height: 768 }, { width: 390, height: 760 }]) {
+      await page.setViewportSize(size)
+      const look = await overlay.evaluate((el) => {
+        const swan = getComputedStyle(el, '::before')
+        const sky = getComputedStyle(el, '::after')
+        const waves = Array.from(el.querySelectorAll('.loading-overlay__bar')).map((bar) => getComputedStyle(bar))
+        return {
+          logo: swan.backgroundImage,
+          swanBottom: el.getBoundingClientRect().height - parseFloat(swan.bottom),
+          sky: `${sky.backgroundImage.split('(')[0]} ${sky.opacity}`,
+          waves: waves.filter((wave) => wave.display !== 'none').map((wave) => wave.animationName),
+        }
+      })
+      expect(look.logo).toContain('/assets/images/logo-vsq.png')
+      expect(look.sky).toBe('linear-gradient 1') // opaque: nothing of the empty white card behind it shows through
+      expect(look.waves).toEqual(['mb-wave', 'mb-wave', 'mb-wave'])
+      // The water fills the width and reaches the bottom; the swan sits in its surface, the text is under water.
+      const water = (await overlay.locator('.loading-overlay__bars').boundingBox())!
+      expect([water.x, water.width, Math.round(water.y + water.height)]).toEqual([0, size.width, size.height])
+      expect(look.swanBottom).toBeGreaterThan(water.y)
+      const textBox = (await text.boundingBox())!
+      expect(textBox.y).toBeGreaterThan(look.swanBottom)
+      await expect(text).toBeInViewport({ ratio: 1 })
+      await expect(text).toHaveCSS('color', 'rgb(255, 255, 255)')
+    }
+
+    // Staff who turned animations off in their system get a still picture.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(overlay.locator('.loading-overlay__bar').first()).toHaveCSS('animation-name', 'none')
+
+    release()
+    await expect(page).toHaveURL(/\/admin\/login/)
+    await expect(page.locator('form.login__form')).toBeVisible()
+  })
+
+  test('opening /admin/logout by its address shows no flash of white', async ({ page }) => {
+    await loginAs(page, fixtures.adminEmail, fixtures.password)
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route('**/api/users/logout**', async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.goto('/admin/logout')
+    // Payload takes the whole page away until it has asked the server who is logged in.
+    await expect(page.locator('.template-minimal')).toHaveCount(0)
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(31, 63, 107)')
+    expect((await page.locator('body').boundingBox())!.height).toBe(page.viewportSize()!.height)
+    release()
+    await expect(page).toHaveURL(/\/admin\/login/)
+    await expect(page.locator('form.login__form')).toBeVisible()
+  })
+
   test('logging out with unsaved changes asks first', async ({ page }) => {
     await loginAs(page, fixtures.adminEmail, fixtures.password)
     await page.goto(`/admin/collections/slide-pages/${fixtures.slidePageId}`)
