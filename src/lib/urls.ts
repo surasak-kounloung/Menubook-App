@@ -47,6 +47,12 @@ export function parsePath(segments: string[], nonRootBookSlugs: string[]): Parse
   return { bookSlug, locale, pagePath: rest }
 }
 
+/** The home of the book and the language that a path starts with: where a missing page leads back to. */
+export function homePathOf(segments: string[], nonRootBookSlugs: string[]): string {
+  const { bookSlug, locale } = parsePath(segments, nonRootBookSlugs)
+  return buildPath({ bookSlug: bookSlug ?? '', isRootBook: bookSlug === null, locale, type: 'home' })
+}
+
 /** True for an absolute http(s) URL; rejects `javascript:`, `data:`, relative paths and the like. */
 export function isHttpUrl(value: unknown): value is string {
   return typeof value === 'string' && /^https?:\/\//.test(value)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildPath, htmlLang, parsePath } from '@/lib/urls'
+import { buildPath, homePathOf, htmlLang, parsePath } from '@/lib/urls'
 import type { PageRef } from '@/lib/urls'
 
 const books = ['coolyag', 'picolaser']
@@ -27,6 +27,19 @@ describe('url scheme', () => {
     expect(parsePath(['coolyag', 'cn', 'position', 'armpits'], books)).toEqual({ bookSlug: 'coolyag', locale: 'cn', pagePath: ['position', 'armpits'] })
     expect(parsePath(['en', 'coolyag'], books)).toEqual({ bookSlug: null, locale: 'en', pagePath: ['coolyag'] })
     expect(parsePath(['EN'], books)).toEqual({ bookSlug: null, locale: 'th', pagePath: ['EN'] })
+  })
+
+  it('finds the home of the book and language a path starts with', () => {
+    const cases: Array<[string[], string]> = [
+      [[], '/'],
+      [['nope'], '/'],
+      [['en', 'nope'], '/en/'],
+      [['coolyag', 'nope'], '/coolyag/'],
+      [['coolyag', 'cn', 'position', 'nope'], '/coolyag/cn/'],
+      [['en', 'coolyag', 'nope'], '/en/'],
+      [['no-such-book', 'en', 'promotion'], '/'],
+    ]
+    for (const [segments, home] of cases) expect(homePathOf(segments, books), segments.join('/')).toBe(home)
   })
 
   it('maps locales to html lang', () => {

@@ -24,16 +24,20 @@ const PAGE_TYPES: Record<PageCollection, PageType> = {
 }
 const PAGE_COLLECTIONS = Object.keys(PAGE_TYPES) as PageCollection[]
 
-/** Every book and page with just what a link needs: where it lives and in which languages it is open. */
-export async function loadSiteIndex(payload: Payload): Promise<SiteIndex> {
-  const { docs: bookDocs } = await payload.find({
+export async function loadBooks(payload: Payload): Promise<BookEntry[]> {
+  const { docs } = await payload.find({
     collection: 'books',
     depth: 0,
     pagination: false,
     overrideAccess: true,
     select: { slug: true, isRoot: true },
   })
-  const books = bookDocs.map((book) => ({ id: String(book.id), slug: book.slug, isRoot: book.isRoot === true }))
+  return docs.map((book) => ({ id: String(book.id), slug: book.slug, isRoot: book.isRoot === true }))
+}
+
+/** Every book and page with just what a link needs: where it lives and in which languages it is open. */
+export async function loadSiteIndex(payload: Payload): Promise<SiteIndex> {
+  const books = await loadBooks(payload)
 
   const pages: PageEntry[] = []
   for (const collection of PAGE_COLLECTIONS) {

@@ -13,6 +13,7 @@ const hasLegacy = existsSync(path.join(LEGACY, 'assets', 'css', 'main.css'))
 const NEW_FILES = [
   'css/app.css',
   'css/carousel.css',
+  'css/not-found.css',
   // The icon of every page (src/lib/favicon.ts) and the back office logo, both given by V Square (2026-12-08).
   'images/favicon-vsq.ico',
   'images/logo-vsq.png',
@@ -68,7 +69,7 @@ describe('stylesheetsFor', () => {
     reviews: [css('fonts'), css('main'), css('reviews'), css('app')],
     position: [css('fonts'), css('main'), css('position'), css('app')],
     form: [css('fonts'), css('main'), css('app')],
-    'not-found': [css('fonts'), css('main'), css('app')],
+    'not-found': [css('fonts'), css('main'), css('not-found'), css('app')],
   }
 
   it('links the legacy files of each page type in the legacy order, carousel.css in place of flickity.min.css, app.css last', () => {

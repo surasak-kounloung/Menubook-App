@@ -1,10 +1,7 @@
-import React from 'react'
-
-/** Rendered inside the public layout, which gives an unknown URL the Thai language and the 404 stylesheets. */
-export default function NotFound(): React.JSX.Element {
-  return (
-    <main className="main">
-      <p>ไม่พบหน้านี้</p>
-    </main>
-  )
+/**
+ * What takes the place of the page when it calls notFound(): nothing, because the layout has already drawn the 404
+ * (NotFoundView). The file must stay: without it Next.js shows its own English 404 in place of the whole layout.
+ */
+export default function NotFound(): null {
+  return null
 }

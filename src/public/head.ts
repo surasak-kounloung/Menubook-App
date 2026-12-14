@@ -24,7 +24,7 @@ const STYLESHEETS: Record<StyleKind, string[]> = {
   reviews: [css('fonts'), css('main'), css('reviews'), css('app')],
   position: [css('fonts'), css('main'), css('position'), css('app')],
   form: [css('fonts'), css('main'), css('app')],
-  'not-found': [css('fonts'), css('main'), css('app')],
+  'not-found': [css('fonts'), css('main'), css('not-found'), css('app')],
 }
 
 export function stylesheetsFor(kind: StyleKind): string[] {

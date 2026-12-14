@@ -169,6 +169,75 @@ test('unknown and malformed paths answer 404 in the Thai shell', async ({ page, 
   await expect(page.locator('html')).toHaveAttribute('lang', 'th')
 })
 
+test('a missing page leads to the home of the book and the language of its URL', async ({ page }) => {
+  const cases = [
+    ['/nope/', '/'],
+    ['/en/nope/', '/en/'],
+    ['/coolyag/nope/', '/coolyag/'],
+    ['/coolyag/cn/position/nope/', '/coolyag/cn/'],
+    ['/no-such-book/promotion/', '/'],
+  ]
+  for (const [url, home] of cases) {
+    await page.goto(url)
+    await expect(page.getByRole('heading', { name: 'ไม่พบหน้าที่คุณกำลังหา' }), url).toBeVisible()
+    await expect(page.getByRole('link', { name: 'กลับหน้าแรก' }), url).toHaveAttribute('href', home)
+    await expect(page, url).toHaveTitle('ไม่พบหน้านี้')
+  }
+})
+
+test('the back button of a missing page returns to the page before it, or home when there is none', async ({ page }) => {
+  await page.goto('/coolyag/')
+  await page.goto('/coolyag/nope/')
+  await page.getByRole('button', { name: 'ย้อนกลับ' }).click()
+  await expect(page).toHaveURL(/\/coolyag\/$/)
+
+  const opened = page.waitForEvent('popup')
+  await page.evaluate(() => void window.open('/coolyag/en/nope/'))
+  const tab = await opened
+  await tab.getByRole('button', { name: 'ย้อนกลับ' }).click()
+  await expect(tab).toHaveURL(/\/coolyag\/en\/$/)
+})
+
+test('a missing page fits every screen and shows its buttons without scrolling', async ({ page }) => {
+  for (const [width, height] of [[390, 844], [844, 390], [360, 640], [820, 1180], [1180, 820], [1440, 860]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/nope/')
+    const size = `${width}x${height}`
+    await expect(page.getByRole('link', { name: 'กลับหน้าแรก' }), size).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: 'ย้อนกลับ' }), size).toBeInViewport({ ratio: 1 })
+    const art = (await page.locator('.not-found-art').boundingBox())!
+    expect(art.x, size).toBeGreaterThanOrEqual(0)
+    expect(art.x + art.width, size).toBeLessThanOrEqual(width)
+    expect(art.y, size).toBeGreaterThanOrEqual(0)
+  }
+})
+
+// The browser draws a 404 itself (Next.js sends an empty page), so nothing may show before the stylesheets are there.
+test('a missing page never shows without its styles', async ({ page }) => {
+  await page.route('**/assets/css/*.css', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    await route.continue()
+  })
+  await page.addInitScript(() => {
+    const seen: string[] = []
+    Object.assign(window, { seen })
+    const look = () => {
+      const heading = document.querySelector('h1')
+      if (heading) seen.push(getComputedStyle(heading).color)
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  await page.goto('/nope/')
+  await expect(page.getByRole('heading')).toBeVisible()
+  const colours = await page.evaluate(() => [...new Set((window as unknown as { seen: string[] }).seen)])
+  expect(colours).toEqual(['rgb(255, 255, 255)'])
+})
+
+test('a page that exists carries nothing of the missing page', async ({ request }) => {
+  expect(await (await request.get('/promotion/')).text()).not.toContain('not-found-')
+})
+
 test('every image on the public pages comes from this site', async ({ page }) => {
   for (const url of ['/', '/coolyag/', '/picolaser/', '/promotion/', '/reviews/', '/coolyag/knowledge/', '/coolyag/position/armpits/', '/coolyag/evaluation-form/']) {
     await page.goto(url)
