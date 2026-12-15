@@ -1,9 +1,10 @@
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { getPayload } from 'payload'
+import { getPayload, type Payload } from 'payload'
 
 import config from '@/payload.config'
 import { MigrationError, payloadFieldErrors, WriteFailedError, type MigrationErrorCode } from './import/errors'
+import { applyContentFixes, formatFixDetails } from './fixes/applyFixes'
 import { databaseName } from './import/guard'
 import { runImport, type ImportOptions } from './import/runImport'
 import { formatReport, type ImportReport } from './report'
@@ -12,8 +13,10 @@ export type CliArgs = ImportOptions & { reportDir: string; strict: boolean }
 
 const DEFAULT_REPORT_DIR = '.tmp/migration'
 
-/** The files a run writes into the report folder. */
+/** The files every run writes into the report folder. */
 const REPORT_FILES = ['report.json', 'report.txt', 'missing-legacy-files.txt', 'missing-wp-uploads.txt'] as const
+/** Every correction made after a real import, one per line; written only then. */
+const FIXES_FILE = 'content-fixes.txt'
 
 const VALUE_FLAGS = ['--legacy', '--wp-uploads', '--confirm-wipe', '--report-dir']
 const SWITCHES = ['--fresh', '--dry-run', '--strict']
@@ -71,7 +74,10 @@ function pathList(paths: string[]): string {
   return paths.map((entry) => `${entry}\n`).join('')
 }
 
-/** Writes the full report, its summary and the two missing-file lists into `reportDir`; returns the paths written. */
+/**
+ * Writes the full report, its summary and the two missing-file lists into `reportDir`, and the list of corrections when
+ * the report has them; returns the paths written.
+ */
 export async function writeReportFiles(report: ImportReport, reportDir: string): Promise<string[]> {
   await mkdir(reportDir, { recursive: true })
   const contents: Record<(typeof REPORT_FILES)[number], string> = {
@@ -84,6 +90,11 @@ export async function writeReportFiles(report: ImportReport, reportDir: string):
   for (const name of REPORT_FILES) {
     const file = path.join(reportDir, name)
     await writeFile(file, contents[name], 'utf8')
+    written.push(file)
+  }
+  if (report.fixes) {
+    const file = path.join(reportDir, FIXES_FILE)
+    await writeFile(file, formatFixDetails(report.fixes).map((line) => `${line}\n`).join(''), 'utf8')
     written.push(file)
   }
   return written
@@ -138,7 +149,7 @@ function errorCode(error: unknown): string {
  * a run that stops later cannot leave an older report looking like its own.
  */
 async function removeOldReportFiles(reportDir: string): Promise<void> {
-  for (const name of REPORT_FILES) {
+  for (const name of [...REPORT_FILES, FIXES_FILE]) {
     const file = path.join(reportDir, name)
     try {
       await rm(file, { force: true })
@@ -203,6 +214,15 @@ async function reportFailure(error: unknown, args: CliArgs): Promise<1> {
   return 1
 }
 
+/** The corrections of `CONTENT_FIXES`, made right after the import; an error here leaves the database half written. */
+async function correctContent(payload: Payload): Promise<NonNullable<ImportReport['fixes']>> {
+  try {
+    return await applyContentFixes(payload)
+  } catch (error) {
+    throw new WriteFailedError(error)
+  }
+}
+
 /**
  * Everything the command does; returns its exit code. A `MigrationError` is printed. Any other error of the import
  * is reported by `reportFailure`; an error before it (the database cannot be reached) is thrown on.
@@ -217,6 +237,7 @@ export async function main(argv: string[]): Promise<0 | 1 | 2> {
     let report: ImportReport
     try {
       report = await runImport(payload, opts)
+      if (report.ok && !opts.dryRun) report = { ...report, fixes: await correctContent(payload) }
     } catch (error) {
       if (error instanceof MigrationError) throw error
       return await reportFailure(error, args)

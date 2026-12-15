@@ -48,7 +48,8 @@ function sampleReport(over: Partial<ImportReport>): ImportReport {
   }
 }
 
-const REPORT_FILES = ['report.json', 'report.txt', 'missing-legacy-files.txt', 'missing-wp-uploads.txt']
+/** The files a run may write: the four of every run, and the corrections a real import makes. */
+const REPORT_FILES = ['report.json', 'report.txt', 'missing-legacy-files.txt', 'missing-wp-uploads.txt', 'content-fixes.txt']
 
 /** The report files that exist in `dir`. */
 const reportFilesIn = (dir: string) => REPORT_FILES.filter((name) => fs.existsSync(path.join(dir, name)))
@@ -160,7 +161,7 @@ describe('the command against the test database', () => {
     await rm(dbTmp, { recursive: true, force: true })
   })
 
-  /** A report folder holding the four report files of an earlier run and a file of the person's own. */
+  /** A report folder holding the report files of an earlier run and a file of the person's own. */
   async function staleReportDir(name: string): Promise<string> {
     const dir = path.join(dbTmp, name)
     await mkdir(dir, { recursive: true })
@@ -180,6 +181,21 @@ describe('the command against the test database', () => {
     expect(reportFilesIn(reports)).toEqual([])
     expect(fs.readFileSync(path.join(reports, 'notes.txt'), 'utf8')).toBe('kept')
   }, 120_000)
+
+  it('a real import corrects the content afterwards, sums it up in report.txt and lists it in content-fixes.txt', async () => {
+    await resetDb(payload)
+    const fx = await buildLegacyFixture(dbTmp)
+    const reports = await staleReportDir('reports-fixed')
+    const { code } = await runMain(['--legacy', fx.root, '--wp-uploads', fx.wpUploads, '--report-dir', reports])
+    expect(code).toBe(0)
+    expect(reportFilesIn(reports)).toEqual(REPORT_FILES)
+    expect(fs.readFileSync(path.join(reports, 'report.txt'), 'utf8')).toContain('แก้ข้อมูลที่ผิดจากเว็บเดิม:')
+    // The fixture's "sculptra" class has no filter option, so the import labels its category with the code.
+    expect(fs.readFileSync(path.join(reports, 'content-fixes.txt'), 'utf8')).toContain('หมวด sculptra (สมุด main) [th]: "sculptra" → "Sculptra"')
+    expect(JSON.parse(fs.readFileSync(path.join(reports, 'report.json'), 'utf8')).fixes.dryRun).toBe(false)
+    const sculptra = await payload.find({ collection: 'review-categories', where: { code: { equals: 'sculptra' } }, locale: 'cn', fallbackLocale: false })
+    expect(sculptra.docs.map((doc) => doc.label)).toEqual(['童颜针'])
+  }, 180_000)
 
   it('refuses a real import with exit 1 when the database name cannot be read', async () => {
     await resetDb(payload)

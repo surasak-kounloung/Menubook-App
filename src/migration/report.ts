@@ -1,3 +1,4 @@
+import { formatFixSummary, type FixReport } from './fixes/applyFixes'
 import type { Issue, LegacyPageKind } from './legacy/types'
 
 /**
@@ -49,6 +50,8 @@ export type ImportReport = {
   missingWpFiles: string[]
   skipped: Skipped[]
   issues: Issue[]
+  /** The corrections made after a real import by the command (`migrate:legacy`); absent otherwise. */
+  fixes?: FixReport
 }
 
 /** How many entries of each long list (missing files, skipped items) the summary shows; the report files hold them all. */
@@ -116,6 +119,7 @@ export function formatReport(report: ImportReport): string {
   lines.push('', ...listLines('ไฟล์รูปที่หาไม่เจอในเว็บเดิม', report.missingLegacyFiles, 'ไฟล์'))
   lines.push('', ...listLines('ไฟล์รูปที่หาไม่เจอในสำเนา WordPress uploads', report.missingWpFiles, 'ไฟล์'))
   lines.push('', ...skippedLines(report.skipped))
+  if (report.fixes) lines.push('', ...formatFixSummary(report.fixes), '  รายการที่แก้ทั้งหมดอยู่ในไฟล์ content-fixes.txt')
   return lines.join('\n')
 }
 
