@@ -7,7 +7,7 @@
 set -euo pipefail
 
 root="${MENUBOOK_ROOT:-/srv/menubook}"
-legacy_dir="${LEGACY_DIR:-/var/www/menubook.example.com}"
+legacy_dir="${LEGACY_DIR:-/var/www/menubook-old.example.com}"
 health_timeout="${HEALTH_TIMEOUT:-90}"
 health_url=http://127.0.0.1:3000/api/users/me
 

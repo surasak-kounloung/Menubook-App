@@ -328,7 +328,7 @@ npm run test:visual -- -g "promotion"    # เฉพาะบางรายก�
 ## ทำแพ็กเกจสำหรับขึ้นเซิร์ฟเวอร์
 
 สคริปต์และไฟล์ตั้งค่าที่ใช้บนเซิร์ฟเวอร์อยู่ใน `deploy/` repo นี้ไม่เก็บโดเมนจริง ทุกไฟล์ใช้ `menubook.example.com` (เว็บจริง)
-และ `menubook-new.example.com` (เว็บทดสอบ) แทน คู่มือติดตั้ง รายละเอียดเซิร์ฟเวอร์ และเอกสารออกแบบ (`docs/`) เก็บในเครื่องของผู้ดูแลเท่านั้น
+`menubook-new.example.com` (เว็บทดสอบ) และ `menubook-old.example.com` (เว็บ static เดิม) แทน คู่มือติดตั้ง รายละเอียดเซิร์ฟเวอร์ และเอกสารออกแบบ (`docs/`) เก็บในเครื่องของผู้ดูแลเท่านั้น
 
 ```bash
 cp deploy/local/site.env.example deploy/local/site.env   # ครั้งเดียว แล้วใส่โดเมนจริงที่ SITE_DOMAIN (ไฟล์นี้ไม่เข้า git)

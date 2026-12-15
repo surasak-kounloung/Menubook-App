@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The repository names no real domain: deploy/ says menubook.example.com and menubook-new.example.com. This puts the
+# The repository names no real domain: deploy/ says menubook.example.com (the App), menubook-new.example.com (the
+# test name) and menubook-old.example.com (the old static site, its folder under /var/www). This puts the
 # real domain into a copy of deploy/ (file contents and the names of the Nginx files). build-release.sh runs it on
 # the copy inside the package, never on the working tree.
 # Usage: bash set-domain.sh <copy of deploy/> <domain without menubook.>, e.g. set-domain.sh /tmp/x/deploy clinic.test
@@ -13,9 +14,9 @@ if ! [[ "$domain" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || [[ "$domain" = example.co
   exit 1
 fi
 
-sample='menubook(-new)?\.example\.com'
+sample='menubook(-new|-old)?\.example\.com'
 grep -rlE "$sample" "$dir" | while IFS= read -r file; do
-  sed -i -E "s/(menubook(-new)?)\.example\.com/\1.$domain/g" "$file"
+  sed -i -E "s/(menubook(-new|-old)?)\.example\.com/\1.$domain/g" "$file"
 done
 for host in menubook menubook-new; do
   mv "$dir/nginx/$host.example.com.conf" "$dir/nginx/$host.$domain.conf"

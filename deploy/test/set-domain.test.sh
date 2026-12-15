@@ -22,7 +22,7 @@ fresh() {
 
 fresh
 bash "$script" "$tmp/deploy" clinic.test
-left() { grep -rnE 'menubook(-new)?\.example\.com' "$tmp/deploy"; }
+left() { grep -rnE 'menubook(-new|-old)?\.example\.com' "$tmp/deploy"; }
 no_left() { ! left; }
 check "ไม่เหลือโดเมนตัวอย่างในเนื้อไฟล์" no_left
 for h in menubook menubook-new; do
@@ -35,7 +35,7 @@ check "cert ของโดเมนทดสอบยังเป็นขอ�
 check "ALLOWED_ORIGINS ใน init-env.sh" \
   grep -qF 'ALLOWED_ORIGINS=https://menubook.clinic.test,https://menubook-new.clinic.test' "$tmp/deploy/bin/init-env.sh"
 for s in release rollback; do
-  check "LEGACY_DIR ใน $s.sh" grep -qF '/var/www/menubook.clinic.test' "$tmp/deploy/bin/$s.sh"
+  check "LEGACY_DIR ใน $s.sh" grep -qF '/var/www/menubook-old.clinic.test' "$tmp/deploy/bin/$s.sh"
 done
 check "อีเมลตัวอย่างไม่ถูกเปลี่ยน" grep -q 'rehearsal@example\.com' "$tmp/deploy/test/prebuilt.test.sh"
 

@@ -15,14 +15,14 @@
 # Stopped by a hangup (dropped connection), Ctrl+C or TERM: the same cleanup and exit 1 or 2. Only SIGKILL or a power
 # loss can leave a half-made release folder behind (and a staging folder, which a re-run of the same id replaces).
 # A release that answered the health check gets a .release-ok marker; rollback.sh only goes back to those.
-# Env: BUILD_MEMORY_MAX (source mode, default 1800M), LEGACY_DIR (default /var/www/menubook.example.com),
+# Env: BUILD_MEMORY_MAX (source mode, default 1800M), LEGACY_DIR (default /var/www/menubook-old.example.com),
 #      HEALTH_TIMEOUT (seconds, default 90), MIN_FREE_MB (default 4301 = 4.2 GB).
 #      Tests only: MENUBOOK_ROOT, MENUBOOK_SYSTEMD_DIR, MB_CGROUP_FS.
 set -euo pipefail
 
 root="${MENUBOOK_ROOT:-/srv/menubook}"
 build_memory="${BUILD_MEMORY_MAX:-1800M}"
-legacy_dir="${LEGACY_DIR:-/var/www/menubook.example.com}"
+legacy_dir="${LEGACY_DIR:-/var/www/menubook-old.example.com}"
 health_timeout="${HEALTH_TIMEOUT:-90}"
 min_free_mb="${MIN_FREE_MB:-4301}"
 systemd_dir="${MENUBOOK_SYSTEMD_DIR:-/etc/systemd/system}"
