@@ -756,18 +756,20 @@ body:not(:has(.template-default, .template-minimal)) {
     box-shadow: 0 0 0 3px var(--mb-blue);
   }
 
+  // Slide images are 1200 × 1920, so the frame takes that shape and shows the whole picture.
   &__media {
-    aspect-ratio: 1 / 1;
+    aspect-ratio: 1200 / 1920;
     background: #e8ecf2;
     border-radius: 8px;
     overflow: hidden;
     position: relative;
   }
 
+  // `contain`: an image of another shape is shown whole, with bars, rather than cropped.
   &__image {
     display: block;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     width: 100%;
   }
 
