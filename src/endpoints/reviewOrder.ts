@@ -24,6 +24,22 @@ function parseBody(body: unknown): ReviewOrderBody | null {
 
 const sameList = (a: number[], b: number[]) => a.length === b.length && a.every((id, i) => id === b[i])
 
+// The app runs as one Node process, so an in-process lock is enough to keep two saves of a book from interleaving.
+const tails = new Map<number, Promise<unknown>>()
+
+async function withBookLock<T>(book: number, work: () => Promise<T>): Promise<T> {
+  const previous = tails.get(book) ?? Promise.resolve()
+  const run = previous.then(work, work)
+  const tail = run.catch(() => undefined)
+  tails.set(book, tail)
+  try {
+    return await run
+  } finally {
+    // Drop the entry once nobody queued behind this save.
+    if (tails.get(book) === tail) tails.delete(book)
+  }
+}
+
 /**
  * Saves the order of one book's reviews in one transaction. Only the keys the book already holds are swapped, so
  * another book's keys are never written (see assignOrderKeys). The public pages are revalidated once, after the commit.
@@ -32,7 +48,10 @@ export async function saveReviewOrder(req: PayloadRequest, body: unknown): Promi
   if (!req.user) return { status: 403, message: 'ต้องเข้าสู่ระบบ' }
   const parsed = parseBody(body)
   if (!parsed) return { status: 400, message: 'ข้อมูลไม่ถูกต้อง' }
-  const { book, ids, loaded, force } = parsed
+  return withBookLock(parsed.book, () => saveBook(req, parsed))
+}
+
+async function saveBook(req: PayloadRequest, { book, ids, loaded, force }: ReviewOrderBody): Promise<ReviewOrderResult> {
 
   const current = await currentBookOrder(req.payload, book, req)
   const currentIds = current.map((review) => review.id)

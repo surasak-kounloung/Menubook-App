@@ -79,7 +79,7 @@ export function ReviewOrderCard({ card, index, count, locked, moved, sortable, o
           items={[
             { key: 'first', label: 'ย้ายไปแรกสุด', disabled: number === 1, onSelect: () => onAction('first') },
             { key: 'last', label: 'ย้ายไปท้ายสุด', disabled: number === count, onSelect: () => onAction('last') },
-            { key: 'position', label: 'ย้ายไปลำดับที่…', disabled: count === 1, onSelect: () => onAction('position') },
+            { key: 'position', label: 'ย้ายไปตำแหน่งที่…', disabled: count === 1, onSelect: () => onAction('position') },
             { key: 'open', label: 'เปิดแก้ไขรีวิวนี้', onSelect: () => onAction('open') },
           ]}
           menuLabel={label}

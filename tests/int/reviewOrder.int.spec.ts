@@ -94,6 +94,22 @@ describe('new reviews', () => {
     expect(new Set(all.map((d) => d._order)).size).toBe(3)
   })
 
+  it('puts a new review below a key it shares with another book', async () => {
+    const p1 = await create(picolaser, true)
+    const m1 = await create(main, true)
+    const shared = await payload.update({ collection: 'reviews', id: p1.id, data: { _order: m1._order } })
+    const m2 = await create(main, false)
+
+    expect(shared._order).toBe(m1._order)
+    expect(m2._order! < m1._order!).toBe(true)
+    expect(m2._order).not.toBe(shared._order)
+    const all = (await payload.find({ collection: 'reviews', pagination: false, depth: 0 })).docs
+    // Only the deliberate tie of p1 and m1 repeats.
+    expect(all).toHaveLength(3)
+    expect(new Set(all.map((d) => d._order)).size).toBe(2)
+    expect((await currentBookOrder(payload, main.id)).map((r) => r.id)[0]).toBe(m2.id)
+  })
+
   it('appends the first review of a book', async () => {
     const p1 = await create(picolaser, true)
     const m1 = await create(main, false)
@@ -223,6 +239,22 @@ describe('saving a book order', () => {
     expect(order.map((r) => r.id)).toEqual(wanted)
     expect(new Set(order.map((r) => r.order)).size).toBe(3)
     expect((await keysOf())[p]).toBe(pico)
+  })
+
+  it('refuses the second of two simultaneous saves of a book', async () => {
+    const ids = await seedMain(4)
+    const [a, b, c, d] = ids
+    const user = await createUser(payload, 'editor')
+    const run = async (order: number[]) => saveReviewOrder(await createLocalReq({ user }, payload), { book: main.id, ids: order, loaded: ids })
+
+    const results = await Promise.all([run([d, c, b, a]), run([b, a, d, c])])
+
+    const won = results.filter((r) => r.status === 200)
+    expect(won).toHaveLength(1)
+    expect(results.filter((r) => r.status === 409)).toEqual([expect.objectContaining({ code: 'order-changed' })])
+    expect(await idsOf(main)).toEqual((won[0] as { ids: number[] }).ids)
+    const order = await currentBookOrder(payload, main.id)
+    expect(new Set(order.map((r) => r.order)).size).toBe(4)
   })
 
   it('refuses a request without a user', async () => {

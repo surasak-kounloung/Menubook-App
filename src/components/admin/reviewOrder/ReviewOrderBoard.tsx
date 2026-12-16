@@ -162,7 +162,7 @@ export function ReviewOrderBoard({ tabs, bookId, cards }: Props): React.JSX.Elem
               ยกเลิก
             </Button>
             <Button disabled={!dirty || locked} margin={false} onClick={() => void save(false)} size="medium">
-              บันทึกลำดับ
+              {saving ? 'กำลังบันทึก…' : 'บันทึกลำดับ'}
             </Button>
           </div>
         </div>

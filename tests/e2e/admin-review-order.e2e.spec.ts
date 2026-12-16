@@ -153,6 +153,31 @@ test.describe('Review order', () => {
     expect((await siteAlts()).slice(0, 9)).toEqual(['รีวิว 2', 'รีวิว 3', 'รีวิว 4', 'รีวิว 6', 'รีวิว 7', 'รีวิว 8', 'รีวิว 9', 'รีวิว 10', 'รีวิว 1'])
   })
 
+  test('shows that it is saving, locks the cards, then leaves without asking', async ({ page }) => {
+    await page.route('**/api/reviews/order', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      await route.continue()
+    })
+    await dragCard(page, 0, 9)
+    const expected = moveId(fx.mainIds, 0, 9)
+    await saveButton(page).click()
+
+    const saving = page.getByRole('button', { name: 'กำลังบันทึก…', exact: true })
+    await expect(saving).toBeVisible()
+    await expect(saving).toBeDisabled()
+    await expect(cards(page).first()).not.toHaveClass(/\bslide-card--draggable\b/)
+
+    await expect(savedToast(page)).toBeVisible()
+    await expect(saveButton(page)).toBeVisible()
+    await waitForBoard(page)
+    expect(await storedOrder(fx.mainId)).toEqual(expected)
+
+    // Saved, so there is nothing to lose: leaving asks nothing.
+    await page.locator('#nav-reviews').click()
+    await expect(page).toHaveURL(/\/vsq-backoffice\/collections\/reviews(\?.*)?$/)
+    await expect(leaveQuestion(page)).toHaveCount(0)
+  })
+
   test('drags the first card to the last place in one drag, scrolling the page', async ({ page }) => {
     const viewport = page.viewportSize()!
     const last = cards(page).nth(39)
@@ -217,7 +242,7 @@ test.describe('Review order', () => {
 
     const tenth = expected[9]
     await openCardMenu(page, 9)
-    await page.getByRole('menuitem', { name: 'ย้ายไปลำดับที่…' }).click()
+    await page.getByRole('menuitem', { name: 'ย้ายไปตำแหน่งที่…' }).click()
     await expect(page.getByRole('heading', { name: 'ย้ายรีวิว 10' })).toBeVisible()
     await page.getByLabel('ลำดับใหม่').fill('2')
     await page.getByRole('button', { name: 'ย้าย', exact: true }).click()
@@ -376,12 +401,14 @@ test.describe('getting there and leaving', () => {
     await expect(cards(page)).toHaveCount(40)
     // Shown as the open page, as Payload shows the open collection.
     await expect(navLinkAfterReviews(page).locator('.nav__link-indicator')).toHaveCount(1)
-    expect(await page.locator('#nav-review-order').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(91, 173, 255, 0.28)')
+    const openBackground = await page.locator('#nav-review-order').evaluate((el) => getComputedStyle(el).backgroundColor)
 
     // Payload swaps the element of "รีวิว" as its list opens and closes: the link keeps its place.
     await page.locator('#nav-reviews').click()
     await expect(page).toHaveURL(/\/vsq-backoffice\/collections\/reviews(\?.*)?$/)
     await expect(page.locator('#nav-reviews .nav__link-indicator')).toHaveCount(1)
+    // The open page looks like Payload's own open item.
+    expect(await page.locator('#nav-reviews').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(openBackground)
     await expect(navLinkAfterReviews(page)).toHaveAttribute('href', BOARD)
     await expect(navLinkAfterReviews(page).locator('.nav__link-indicator')).toHaveCount(0)
 

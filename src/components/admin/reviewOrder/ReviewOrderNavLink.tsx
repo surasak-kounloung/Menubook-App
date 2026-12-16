@@ -12,7 +12,8 @@ const LABEL = 'จัดลำดับรีวิว'
 // Payload's own menu item of the reviews list.
 const REVIEWS_ID = 'nav-reviews'
 
-// Whether the menu has Payload's item "รีวิว" does not change while the menu is shown: read once, never subscribed to.
+// Nothing to subscribe to: React reads the snapshot again on every render and after commit, which is what moves the
+// link into place once the menu has had its first commit (the item "รีวิว" is not there before that).
 const noSubscription = () => () => {}
 const hasReviewsItem = () => document.getElementById(REVIEWS_ID) !== null
 // On the server, and while the page hydrates, there is no menu to read: nothing is drawn.
