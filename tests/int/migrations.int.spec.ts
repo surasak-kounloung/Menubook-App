@@ -3,8 +3,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { sql } from '@payloadcms/db-postgres'
+import { drizzle } from '@payloadcms/db-postgres/drizzle/node-postgres'
 import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -78,6 +80,44 @@ describe('migrations', () => {
         await test.end()
       }
     }, 180_000)
+
+    it('the review languages migration shows a review in every language unless it was hidden, and keeps its list column', async () => {
+      const file = readdirSync(MIGRATIONS_DIR).find((f) => f.endsWith('_review_show_in.ts'))
+      expect(file, 'npm run payload -- migrate:create review_show_in').toBeDefined()
+      type Step = (args: never) => Promise<void>
+      const migration = (await import(pathToFileURL(path.join(MIGRATIONS_DIR, file!)).href)) as { up: Step; down: Step }
+      const scratch = newPool({ connectionString: scratchUrl })
+      const args = { db: drizzle({ client: scratch }), payload, req: {} } as never
+      const preference = (key: string) => scratch.query('SELECT value FROM payload_preferences WHERE key = $1', [key]).then((r) => r.rows[0].value)
+      try {
+        await migration.down(args)
+        const book = (await scratch.query(`INSERT INTO books (name, slug, home_layout) VALUES ('main', 'main', 'main') RETURNING id`)).rows[0].id
+        const media = (await scratch.query('INSERT INTO media DEFAULT VALUES RETURNING id')).rows[0].id
+        const reviews = (
+          await scratch.query('INSERT INTO reviews (book_id, card_image_id, visible) VALUES ($1, $2, true), ($1, $2, false), ($1, $2, NULL) RETURNING id', [book, media])
+        ).rows.map((row) => row.id)
+        const otherColumns = { columns: [{ accessor: 'visible', active: true }] }
+        await scratch.query(`INSERT INTO payload_preferences (key, value) VALUES ('collection-reviews', $1), ('collection-slide-pages', $2)`, [
+          { columns: [{ accessor: 'alt', active: true }, { accessor: 'visible', active: false }], sort: '-visible', limit: 10 },
+          otherColumns,
+        ])
+
+        await migration.up(args)
+
+        const shown = await scratch.query(
+          'SELECT parent_id, array_agg(value::text ORDER BY "order") AS show_in FROM reviews_show_in GROUP BY parent_id ORDER BY parent_id',
+        )
+        expect(shown.rows).toEqual([
+          { parent_id: reviews[0], show_in: ['th', 'en', 'cn'] },
+          { parent_id: reviews[2], show_in: ['th', 'en', 'cn'] },
+        ])
+        expect(await preference('collection-reviews')).toEqual({ columns: [{ accessor: 'alt', active: true }, { accessor: 'showIn', active: false }], limit: 10 })
+        expect(await preference('collection-slide-pages')).toEqual(otherColumns)
+      } finally {
+        await scratch.query('TRUNCATE reviews, books, media, payload_preferences CASCADE').catch(() => undefined)
+        await scratch.end()
+      }
+    }, 60_000)
 
     it('a `payload run` command (a dry-run import) does not push the schema to it', async () => {
       const dir = await mkdtemp(path.join(os.tmpdir(), 'menubook-legacy-'))

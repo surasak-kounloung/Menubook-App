@@ -168,6 +168,14 @@ describe('review pages', () => {
     expect(v.reviews[4].codes).toEqual(['filler-undereye', 'botox-jaw'])
   })
 
+  it('lists a review only on the pages of the languages it shows in', async () => {
+    expect((await view('/reviews/', 'reviews')).reviews.map((r) => r.alt)).not.toContain('รีวิว 7')
+    expect((await view('/cn/reviews/', 'reviews')).reviews.map((r) => r.alt)).not.toContain('รีวิว 7')
+    const en = await view('/en/reviews/', 'reviews')
+    expect(en.reviews.at(-1)).toMatchObject({ alt: 'รีวิว 7', tags: ['English only'], card: pick('card-4.jpg', 'card') })
+    expect(en.reviews.map((r) => r.alt)).not.toContain('รีวิว 5')
+  })
+
   it('shows the card image in the popup of a review without a popup image', async () => {
     const v = await view('/reviews/', 'reviews')
     expect(v.reviews[1].popup).toEqual(pick('card-2.jpg', 'slide'))

@@ -463,7 +463,7 @@ export interface Review {
   id: number;
   _order?: string | null;
   book: number | Book;
-  visible?: boolean | null;
+  showIn?: ('th' | 'en' | 'cn')[] | null;
   categories?: (number | ReviewCategory)[] | null;
   tags?:
     | {
@@ -742,7 +742,7 @@ export interface ReviewPagesSelect<T extends boolean = true> {
 export interface ReviewsSelect<T extends boolean = true> {
   _order?: T;
   book?: T;
-  visible?: T;
+  showIn?: T;
   categories?: T;
   tags?:
     | T

@@ -1,6 +1,6 @@
 import type { Payload } from 'payload'
 
-import type { Locale } from '@/lib/urls'
+import { LOCALES, type Locale } from '@/lib/urls'
 import type { ReviewPage } from '@/payload-types'
 import { categoryCode } from '../constants'
 import type { LegacyReviews, LegacySite, SiteBook, SitePage } from '../legacy/types'
@@ -123,7 +123,8 @@ async function importReviewPage({ payload, index }: Run, source: Source): Promis
 }
 
 /**
- * One review per item of the Thai page, created in its order (the display order); a commented-out item is hidden.
+ * One review per item of the Thai page, created in its order (the display order); a commented-out item is hidden in
+ * every language.
  * The card image is the Thai one; an item whose card image is missing is skipped before any of its popup images is
  * imported. Tags, alt text and popup image are per language; a missing popup image leaves that language without one.
  */
@@ -147,7 +148,8 @@ async function importReviewItems({ payload, media, out }: Run, source: Source): 
       locale: base,
       data: {
         book: bookId,
-        visible: item.visible,
+        // The legacy pages hide a review in every language at once (by commenting out its Thai item).
+        showIn: item.visible ? [...LOCALES] : [],
         categories: categoryIds(source, item.classes),
         tags: tagsOf(item.tags),
         cardImage,

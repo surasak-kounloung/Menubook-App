@@ -53,7 +53,18 @@ describe('reviews, review categories and review pages', () => {
     expect((await read('cn')).tags![0].text).toBe('美白维生素点滴')
     expect((await read('cn')).popupImage).toBe(popCn.id)
     expect((await read('en')).popupImage).toBe(popTh.id)
-    expect((await read('th')).visible).toBe(true)
+    expect((await read('th')).showIn).toEqual(['th', 'en', 'cn'])
+  })
+
+  it('keeps the languages a review shows in, the same whatever language is edited, and none hides it everywhere', async () => {
+    const card = await uploadImage(payload, 'card.jpg', await makeImage({ width: 700, height: 700, format: 'jpeg' }), 'image/jpeg')
+    const some = await payload.create({ collection: 'reviews', locale: 'th', data: { book: main.id, cardImage: card.id, showIn: ['th', 'cn'] } })
+    await payload.update({ collection: 'reviews', id: some.id, locale: 'en', data: { alt: 'English alt' } })
+    const none = await payload.create({ collection: 'reviews', locale: 'th', data: { book: main.id, cardImage: card.id, showIn: [] } })
+    for (const locale of ['th', 'en', 'cn'] as const) {
+      expect((await payload.findByID({ collection: 'reviews', id: some.id, locale, depth: 0 })).showIn).toEqual(['th', 'cn'])
+      expect((await payload.findByID({ collection: 'reviews', id: none.id, locale, depth: 0 })).showIn).toEqual([])
+    }
   })
 
   it('returns reviews in the order they were added', async () => {

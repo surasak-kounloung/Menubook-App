@@ -69,8 +69,9 @@ describe('a full import of the fixture', () => {
   })
   it('imports reviews in order with shared categories and per-language texts', async () => {
     const th = await reviewsOf('main', 'th'); const cn = await reviewsOf('main', 'cn')
-    expect(th.map((r) => [(r.categories as ReviewCategory[]).map((c) => c.code), r.visible])).toEqual([
-      [['vitamin'], true], [['filler-undereye', 'filler-marionette-line'], true], [['filler-undereye'], false], [['filler-undereye'], true],
+    const all = ['th', 'en', 'cn']
+    expect(th.map((r) => [(r.categories as ReviewCategory[]).map((c) => c.code), r.showIn])).toEqual([
+      [['vitamin'], all], [['filler-undereye', 'filler-marionette-line'], all], [['filler-undereye'], []], [['filler-undereye'], all],
     ])
     expect(th[0].tags!.map((t) => t.text)).toEqual(['ดริปวิตามิน'])
     expect(cn[0].tags!.map((t) => t.text)).toEqual(['美白维生素点滴'])

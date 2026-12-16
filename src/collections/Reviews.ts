@@ -1,8 +1,10 @@
 import type { CollectionConfig } from 'payload'
 
 import { staffOnly } from '@/access/roles'
+import { LOCALE_OPTIONS } from '@/fields/page'
 import { revalidatePublicAfterChange, revalidatePublicAfterDelete } from '@/hooks/revalidatePublic'
 import { previewPath } from '@/lib/previewPath'
+import { LOCALES } from '@/lib/urls'
 
 import { categoriesOfSameBook } from './ReviewCategories'
 
@@ -13,14 +15,28 @@ export const Reviews: CollectionConfig = {
   admin: {
     useAsTitle: 'alt',
     group: 'เนื้อหา',
-    defaultColumns: ['cardImage', 'alt', 'categories', 'visible'],
+    defaultColumns: ['cardImage', 'alt', 'categories', 'showIn'],
     preview: (doc, { locale, req }) => previewPath(req.payload, 'reviews', doc, locale),
   },
   access: staffOnly,
   hooks: { afterChange: [revalidatePublicAfterChange], afterDelete: [revalidatePublicAfterDelete] },
   fields: [
     { name: 'book', type: 'relationship', relationTo: 'books', required: true, index: true, label: 'สมุด' },
-    { name: 'visible', type: 'checkbox', defaultValue: true, label: 'แสดง' },
+    // One list for every language (not localized): which language pages show the review; none hides it everywhere.
+    {
+      name: 'showIn',
+      type: 'select',
+      hasMany: true,
+      defaultValue: [...LOCALES],
+      label: 'ภาษาที่แสดงผล',
+      options: LOCALE_OPTIONS,
+      admin: {
+        components: {
+          Field: '/components/admin/ShowInField#ShowInField',
+          Cell: '/components/admin/ShowInCell#ShowInCell',
+        },
+      },
+    },
     { name: 'categories', type: 'relationship', relationTo: 'review-categories', hasMany: true, label: 'หมวด', filterOptions: categoriesOfSameBook },
     {
       name: 'tags',

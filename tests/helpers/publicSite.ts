@@ -190,17 +190,17 @@ export async function seedPublicSite(payload: Payload): Promise<SeededSite> {
     n: number,
     categories: number[],
     tags: { th: string[]; en?: string[] },
-    opts: { visible?: boolean; popup?: { th?: string; en?: string } } = {},
+    opts: { showIn?: Array<'th' | 'en' | 'cn'>; card?: number; popup?: { th?: string; en?: string } } = {},
   ): Promise<number> => {
     const doc = await payload.create({
       collection: 'reviews',
       locale: 'th',
       data: {
         book: book.id,
-        visible: opts.visible ?? true,
+        ...(opts.showIn ? { showIn: opts.showIn } : {}),
         categories,
         tags: tags.th.map((text) => ({ text })),
-        cardImage: m(`card-${n}.jpg`),
+        cardImage: m(`card-${opts.card ?? n}.jpg`),
         ...(opts.popup?.th ? { popupImage: m(opts.popup.th) } : {}),
         alt: `รีวิว ${n}`,
       },
@@ -225,9 +225,10 @@ export async function seedPublicSite(payload: Payload): Promise<SeededSite> {
     await review(main, 2, [temple], { th: ['ฟิลเลอร์ขมับ (C++)'], en: ['Temple filler'] }),
     await review(main, 3, [jaw], { th: ['โบท็อกซ์ลดกราม', 'ปรับรูปหน้า'] }),
     await review(main, 4, [vitamin], { th: ['ดริปวิตามิน'] }),
-    await review(main, 5, [undereye], { th: ['ซ่อน'] }, { visible: false }),
+    await review(main, 5, [undereye], { th: ['ซ่อน'] }, { showIn: [] }),
     await review(main, 6, [undereye, jaw], { th: ['Filler ใต้ตา'] }),
     await review(picolaser, 1, [pico], { th: ['พิโค'] }),
+    await review(main, 7, [vitamin], { th: ['เฉพาะภาษาอังกฤษ'], en: ['English only'] }, { showIn: ['en'], card: 4 }),
   ]
 
   // Settings.

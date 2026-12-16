@@ -3,6 +3,13 @@ import type { Field, FieldHook } from 'payload'
 import { toId } from '@/lib/ids'
 import { LOCALES, RESERVED_PAGE_SLUGS, SLUG_PATTERN } from '@/lib/urls'
 
+/** The site's languages as select options, in their order: the labels the back office shows. */
+export const LOCALE_OPTIONS = [
+  { label: 'ไทย', value: 'th' },
+  { label: 'English', value: 'en' },
+  { label: '中文', value: 'cn' },
+] satisfies Array<{ label: string; value: (typeof LOCALES)[number] }>
+
 export const SLUG_CHANGE_WARNING = 'การเปลี่ยน slug จะเปลี่ยน URL ของหน้า ลิงก์และแท็บเล็ตที่เปิด URL เดิมอยู่จะเปิดไม่ได้'
 export const SEO_GROUP_LABEL = 'ข้อมูลสำหรับ SEO (ว่างได้)'
 
@@ -53,11 +60,7 @@ export function pageFields(): Field[] {
       required: true,
       defaultValue: [...LOCALES],
       label: 'ภาษาที่เปิดใช้',
-      options: [
-        { label: 'ไทย', value: 'th' },
-        { label: 'English', value: 'en' },
-        { label: '中文', value: 'cn' },
-      ],
+      options: LOCALE_OPTIONS,
     },
     {
       name: 'meta',

@@ -103,7 +103,7 @@ async function reviewViews(payload: Payload, bookId: Book['id'], locale: Locale)
   })
   return docs.flatMap((review): ReviewView[] => {
     const card = pickImage(review.cardImage, 'card')
-    if (review.visible === false || !card) return []
+    if (!review.showIn?.includes(locale) || !card) return []
     const categories = (review.categories ?? []).filter(isDoc<ReviewCategory>)
     return [
       {
