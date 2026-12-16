@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import type { Payload } from 'payload'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -59,8 +60,12 @@ describe('the file name a card picture had before the upload', () => {
   })
 })
 
-describe('the corrections against the legacy site in this repository', () => {
-  const site = readLegacySite(path.resolve('..')).site
+const LEGACY = path.resolve('..')
+// The legacy site lives next to the app only on a machine that still has it; without it these checks have nothing to read.
+const hasLegacy = existsSync(path.join(LEGACY, 'index.html'))
+
+describe.runIf(hasLegacy)('the corrections against the legacy site in this repository', () => {
+  const site = readLegacySite(LEGACY).site
   const reviewPages = site.books.flatMap((book) =>
     book.pages.flatMap((page) => (page.kind === 'reviews' && page.content.th ? [{ book, th: page.content.th as LegacyReviews }] : [])),
   )
