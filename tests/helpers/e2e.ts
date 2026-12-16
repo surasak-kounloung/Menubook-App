@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
+import { APPEND_REVIEW } from '@/lib/reviewOrder'
 import type { Media } from '@/payload-types'
 
 import { getTestPayload, resetDb, createUser, createBook, TEST_PASSWORD } from './testPayload'
@@ -100,6 +101,56 @@ export async function seedSlideCardFixtures({ slideCount = 3 }: { slideCount?: n
   await revalidatePublicCache()
 
   return { adminEmail: admin.email, password: TEST_PASSWORD, slidePageId: page.id, media }
+}
+
+/**
+ * Seeds the review-order fixtures: an admin; root book `main` with 40 reviews in display order (review n has alt
+ * "รีวิว n" and Thai tag "ป้าย n"; review 5 shows in no language) and its Thai review page `reviews`; book `picolaser`
+ * with 3 reviews. Every review uses one shared 700 × 700 card image. The ids are returned in display order.
+ */
+export async function seedReviewOrderFixtures(): Promise<{
+  adminEmail: string
+  password: string
+  mainId: number
+  picoId: number
+  mainIds: number[]
+  picoIds: number[]
+}> {
+  const payload = await getTestPayload()
+  await resetDb(payload)
+
+  const admin = await createUser(payload, 'admin', 'admin-review-order-e2e@test.local')
+  const main = await createBook(payload, 'main', { isRoot: true })
+  const pico = await createBook(payload, 'picolaser')
+  const card = await uploadImage(payload, 'review-card.jpg', await makeImage({ width: 700, height: 700, format: 'jpeg' }), 'image/jpeg')
+
+  const addReviews = async (bookId: number, count: number, hidden: number[] = []): Promise<number[]> => {
+    const ids: number[] = []
+    for (let n = 1; n <= count; n++) {
+      const review = await payload.create({
+        collection: 'reviews',
+        locale: 'th',
+        data: {
+          book: bookId,
+          cardImage: card.id,
+          alt: `รีวิว ${n}`,
+          tags: [{ text: `ป้าย ${n}` }],
+          ...(hidden.includes(n) ? { showIn: [] } : {}),
+        },
+        // Seeded in display order: append, do not put each one on top.
+        context: { [APPEND_REVIEW]: true },
+        overrideAccess: true,
+      })
+      ids.push(review.id)
+    }
+    return ids
+  }
+  const mainIds = await addReviews(main.id, 40, [5])
+  const picoIds = await addReviews(pico.id, 3)
+  await payload.create({ collection: 'review-pages', data: { book: main.id, slug: 'reviews', locales: ['th'] }, overrideAccess: true })
+  await revalidatePublicCache()
+
+  return { adminEmail: admin.email, password: TEST_PASSWORD, mainId: main.id, picoId: pico.id, mainIds, picoIds }
 }
 
 /**

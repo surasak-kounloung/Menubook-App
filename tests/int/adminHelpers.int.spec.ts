@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { localeHref } from '@/lib/admin/localeHref'
+import { countMoved, moveId } from '@/lib/admin/reviewOrderBoard'
 import { checkUploadFile, mediaBatchUrl, parsePosition, slideSummary } from '@/lib/admin/slideCards'
 import { starPoints } from '@/lib/admin/star'
 
@@ -58,4 +59,14 @@ describe('starPoints', () => {
     expect(distance(tip, [10, 2])).toBeCloseTo(1, 2)
     expect(distance(tip, [5, 5])).toBeCloseTo(Math.hypot(5, 3) - 1, 2)
   })
+})
+
+describe('moveId', () => {
+  it('moves a card forward', () => expect(moveId([1, 2, 3, 4], 0, 3)).toEqual([2, 3, 4, 1]))
+  it('moves a card back', () => expect(moveId([1, 2, 3, 4], 3, 0)).toEqual([4, 1, 2, 3]))
+})
+
+describe('countMoved', () => {
+  it('counts nothing for the same order', () => expect(countMoved([1, 2, 3, 4], [1, 2, 3, 4])).toBe(0))
+  it('counts the places that differ', () => expect(countMoved([1, 2, 3, 4], [2, 1, 3, 4])).toBe(2))
 })

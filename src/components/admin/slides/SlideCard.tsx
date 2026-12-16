@@ -20,7 +20,7 @@ export function imageIdOf(value: unknown): string | null {
   return typeof value === 'number' || typeof value === 'string' ? String(value) : null
 }
 
-type Sortable = ReturnType<typeof useDraggableSortable>
+export type Sortable = ReturnType<typeof useDraggableSortable>
 
 /**
  * The whole card is its drag handle except its controls, where a press stays a click. React also bubbles presses
@@ -28,7 +28,7 @@ type Sortable = ReturnType<typeof useDraggableSortable>
  * count. Only the mouse and touch drag; from the keyboard the ⋯ menu moves a slide, so dnd-kit's keyboard listener
  * and its button role are left off the card, which holds buttons of its own.
  */
-function pointerDragListeners(listeners: Sortable['listeners'] | undefined): React.DOMAttributes<HTMLDivElement> {
+export function pointerDragListeners(listeners: Sortable['listeners'] | undefined): React.DOMAttributes<HTMLDivElement> {
   if (!listeners) return {}
   const startsDrag = (event: React.SyntheticEvent<HTMLDivElement>) =>
     event.target instanceof Element &&

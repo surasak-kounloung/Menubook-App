@@ -185,6 +185,8 @@ type MoveProps = {
   count: number
   /** Called with the new 0-based index once the typed position is valid; the dialog then closes. */
   onMove: (index: number) => void
+  /** The dialog's title, when it does not move a slide (`ย้ายสไลด์ <number>`). */
+  heading?: string
 }
 
 /** "ย้ายไปลำดับที่…": asks for the new position and stays open until it is a whole number from 1 to `count`. */
@@ -195,7 +197,7 @@ export function MoveSlideModal(props: MoveProps): React.JSX.Element | null {
   return <MoveSlideDialog {...props} />
 }
 
-function MoveSlideDialog({ slug, number, count, onMove }: MoveProps): React.JSX.Element {
+function MoveSlideDialog({ slug, number, count, onMove, heading = `ย้ายสไลด์ ${number}` }: MoveProps): React.JSX.Element {
   const { closeModal } = useModal()
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -224,7 +226,7 @@ function MoveSlideDialog({ slug, number, count, onMove }: MoveProps): React.JSX.
     >
       <form className="confirmation-modal__wrapper" noValidate onSubmit={submit}>
         <div className="confirmation-modal__content">
-          <h1 id={`${id}-heading`}>ย้ายสไลด์ {number}</h1>
+          <h1 id={`${id}-heading`}>{heading}</h1>
           <label className="slide-move-modal__label" htmlFor={`${id}-input`}>
             ลำดับใหม่
           </label>

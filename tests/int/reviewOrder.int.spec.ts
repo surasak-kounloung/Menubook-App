@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Book } from '@/payload-types'
 import { saveReviewOrder } from '@/endpoints/reviewOrder'
-import { currentBookOrder } from '@/lib/admin/reviewOrderData'
+import { currentBookOrder, loadReviewOrderPage } from '@/lib/admin/reviewOrderData'
 import { APPEND_REVIEW, assignOrderKeys, topKeyFor } from '@/lib/reviewOrder'
 import { loadPageView } from '@/public/pageView'
 
@@ -252,5 +252,84 @@ describe('saving a book order', () => {
     }
     expect(calls).toBeGreaterThanOrEqual(2)
     expect(await keysOf()).toEqual(before)
+  })
+})
+
+describe('the review order page data', () => {
+  let payload: Payload
+  let card: number
+
+  const add = async (book: Book, data: { tags?: string[]; showIn?: ('th' | 'en' | 'cn')[] } = {}) =>
+    (
+      await payload.create({
+        collection: 'reviews',
+        locale: 'th',
+        data: {
+          book: book.id,
+          cardImage: card,
+          ...(data.tags ? { tags: data.tags.map((text) => ({ text })) } : {}),
+          ...(data.showIn ? { showIn: data.showIn } : {}),
+        },
+        context: { [APPEND_REVIEW]: true },
+      })
+    ).id
+  const load = async (book?: string) => {
+    const user = await createUser(payload, 'editor')
+    return loadReviewOrderPage(payload, book, await createLocalReq({ user }, payload))
+  }
+
+  beforeAll(async () => {
+    payload = await getTestPayload()
+  })
+
+  beforeEach(async () => {
+    await resetDb(payload)
+    card = (await uploadImage(payload, 'c.jpg', await makeImage({ width: 700, height: 700, format: 'jpeg' }), 'image/jpeg')).id
+  })
+
+  it('lists the books with reviews, the root book first, then by name', async () => {
+    const zeta = await createBook(payload, 'zeta', { isRoot: true })
+    const beta = await createBook(payload, 'beta')
+    const alpha = await createBook(payload, 'alpha')
+    await createBook(payload, 'empty')
+    await add(beta)
+    await add(alpha)
+    await add(zeta)
+    await add(zeta)
+
+    const data = await load()
+    expect(data.tabs).toEqual([
+      { id: zeta.id, name: 'zeta', count: 2 },
+      { id: alpha.id, name: 'alpha', count: 1 },
+      { id: beta.id, name: 'beta', count: 1 },
+    ])
+    expect(data.bookId).toBe(zeta.id)
+    expect((await load(String(beta.id))).bookId).toBe(beta.id)
+    expect((await load('999999')).bookId).toBe(zeta.id)
+    expect((await load('abc')).bookId).toBe(zeta.id)
+  })
+
+  it('gives the cards of the book in its current order, with the Thai tags and the languages', async () => {
+    const main = await createBook(payload, 'main', { isRoot: true })
+    const a = await add(main, { tags: ['ฟิลเลอร์ใต้ตา', 'ฟิลเลอร์ร่องแก้ม'] })
+    const b = await add(main, { showIn: [] })
+    const c = await add(main, { showIn: ['cn', 'th'] })
+    await payload.update({ collection: 'reviews', id: a, locale: 'en', data: { tags: [{ text: 'Under-eye filler' }] } })
+    // c moves above a: the order is no longer the order of creation.
+    const [first] = await currentBookOrder(payload, main.id)
+    await payload.update({ collection: 'reviews', id: c, data: { _order: topKeyFor(first.order!, null) } })
+
+    const { cards } = await load()
+    expect(cards.map((entry) => entry.id)).toEqual([c, a, b])
+    const byCard = Object.fromEntries(cards.map((entry) => [entry.id, entry]))
+    expect(byCard[a]).toMatchObject({ tags: 'ฟิลเลอร์ใต้ตา / ฟิลเลอร์ร่องแก้ม', showIn: ['th', 'en', 'cn'] })
+    expect(byCard[a].thumbUrl).toMatch(/^\/media\/.+/)
+    expect(byCard[b]).toMatchObject({ tags: '', showIn: [] })
+    expect(byCard[c].showIn).toEqual(['th', 'cn'])
+  })
+
+  it('has no tabs and no book when there is no review', async () => {
+    await createBook(payload, 'main', { isRoot: true })
+    expect(await load()).toEqual({ tabs: [], bookId: null, cards: [] })
   })
 })

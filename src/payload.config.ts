@@ -43,6 +43,15 @@ export default buildConfig({
       beforeDashboard: ['/components/admin/SlidePagesOverview#SlidePagesOverview'],
       beforeNavLinks: ['/components/admin/graphics#NavBrand'],
       logout: { Button: '/components/admin/LogoutButton#NavLogoutButton' },
+      views: {
+        // All the reviews of one book on one page, to put in order (a book can have more reviews than a list page shows).
+        reviewOrder: {
+          Component: '/components/admin/reviewOrder/ReviewOrderView#ReviewOrderView',
+          path: '/review-order',
+          exact: true,
+          meta: { title: 'จัดลำดับรีวิว' },
+        },
+      },
     },
     importMap: {
       baseDir: path.resolve(dirname),

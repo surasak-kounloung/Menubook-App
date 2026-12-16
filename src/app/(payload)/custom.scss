@@ -1024,6 +1024,191 @@ body:not(:has(.template-default, .template-minimal)) {
   }
 }
 
+/* Review order page: one book's reviews as cards, eight a row, laid out as the slide cards */
+.review-order {
+  padding-bottom: var(--spacing-view-bottom, 80px);
+
+  &__title {
+    color: var(--mb-navy);
+    margin: 0 0 8px;
+  }
+
+  // Stays at the top of the screen over a long grid, so the buttons and any alert are always in reach.
+  &__bar {
+    background: #fff;
+    box-shadow: 0 1px 0 #e8ecf2;
+    margin-bottom: 16px;
+    padding: 12px 0;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+
+  &__toolbar {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  &__tabs {
+    background: #e8ecf2;
+    border-radius: 10px;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 3px;
+  }
+
+  &__tab {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    color: #4a5a70;
+    cursor: pointer;
+    font: inherit;
+    padding: 4px 12px;
+
+    &:hover:not(:disabled) {
+      color: var(--mb-navy);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mb-primary);
+      outline-offset: 2px;
+    }
+
+    &[aria-selected='true'] {
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(31, 63, 107, 0.25);
+      color: var(--mb-navy);
+      font-weight: 500;
+    }
+
+    // The page is saving or loading.
+    &:disabled {
+      cursor: progress;
+    }
+  }
+
+  &__moved {
+    background: #fffaeb;
+    border-radius: 999px;
+    color: #b54708;
+    font-size: 13px;
+    padding: 3px 10px;
+  }
+
+  &__actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  &__alert {
+    align-items: center;
+    background: #fdecea;
+    border: 1px solid #f5c2bd;
+    border-radius: 12px;
+    color: #a3261b;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-top: 12px;
+    padding: 8px 12px;
+
+    p {
+      flex: 1 1 auto;
+      margin: 0;
+    }
+  }
+
+  // Eight columns at full width; each at least 100px, so fewer (6 / 4 / 3) as the page narrows.
+  &__grid {
+    --review-order-gap: 12px;
+    display: grid;
+    gap: var(--review-order-gap);
+    grid-template-columns: repeat(auto-fill, minmax(max(100px, calc((100% - 7 * var(--review-order-gap)) / 8)), 1fr));
+  }
+
+  &__empty {
+    border: 2px dashed #c3ccd8;
+    border-radius: 12px;
+    color: #4a5a70;
+    padding: 40px 16px;
+    text-align: center;
+
+    p {
+      margin: 0;
+    }
+  }
+}
+
+// A review card: a slide card with a square, cropped image and smaller labels to fit eight a row.
+.review-order-card {
+  gap: 6px;
+  padding: 7px;
+  // A card the menu scrolls into view stops below the sticky bar.
+  scroll-margin-block: 100px 16px;
+
+  .slide-card__media {
+    aspect-ratio: 1;
+  }
+
+  .slide-card__image {
+    object-fit: cover;
+  }
+
+  .slide-card__number {
+    font-size: 11px;
+    left: 6px;
+    padding: 4px 7px;
+    top: 6px;
+  }
+
+  &__tags {
+    font-size: 12px;
+  }
+
+  &__langs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    margin-right: auto;
+    min-width: 0;
+  }
+
+  &__lang {
+    background: #e8f1fd;
+    border-radius: 4px;
+    color: var(--mb-navy);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.4;
+    padding: 1px 4px;
+
+    &--off {
+      background: #4a5a70;
+      color: #fff;
+    }
+  }
+
+  &--hidden .slide-card__image {
+    opacity: 0.35;
+  }
+
+  // The card just moved, for a moment.
+  &--moved {
+    animation: slide-card-new 2s ease-out;
+    box-shadow: 0 0 0 3px var(--mb-blue);
+  }
+
+  // Dragged up to the top of the screen, it stays above the sticky bar.
+  &.slide-card--dragging {
+    z-index: 6;
+  }
+}
+
 .nav-group__content {
   padding-left: 10px;
 }
