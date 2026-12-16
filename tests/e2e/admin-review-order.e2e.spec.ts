@@ -11,6 +11,7 @@ import { createUser, getTestPayload, resetDb, TEST_PASSWORD } from '../helpers/t
 const BOARD = '/vsq-backoffice/review-order'
 const ORDER_CHANGED = 'ลำดับรีวิวของสมุดนี้ถูกเปลี่ยนจากที่อื่นระหว่างที่คุณจัด'
 const SET_CHANGED = 'มีรีวิวถูกเพิ่มหรือลบระหว่างจัดลำดับ กรุณาโหลดลำดับล่าสุด'
+const LEAVE_QUESTION = 'มีลำดับที่ยังไม่บันทึก ออกจากหน้านี้หรือไม่'
 
 // Eight cards a row need the full width: the nav stays open and the content is about 1,200px wide.
 test.use({ viewport: { width: 1600, height: 1000 } })
@@ -23,6 +24,11 @@ const movedBadge = (page: Page) => page.getByText(/^ย้ายแล้ว \d+
 // Scoped: Next.js keeps an empty route announcer with the same role on every page.
 const boardAlert = (page: Page) => page.locator('.review-order__bar').getByRole('alert')
 const savedToast = (page: Page) => page.locator('.payload-toast-container .toast-success').filter({ hasText: 'บันทึกลำดับแล้ว' })
+const leaveQuestion = (page: Page) => page.getByRole('heading', { name: LEAVE_QUESTION })
+const stayButton = (page: Page) => page.getByRole('button', { name: 'อยู่ต่อ', exact: true })
+const leaveButton = (page: Page) => page.getByRole('button', { name: 'ออกจากหน้านี้', exact: true })
+// The menu item of the page, inside whatever the page puts right after the menu item "รีวิว".
+const navLinkAfterReviews = (page: Page) => page.locator('#nav-reviews + * #nav-review-order')
 
 async function openBoard(page: Page): Promise<void> {
   await page.goto(BOARD)
@@ -307,6 +313,168 @@ test.describe('Review order', () => {
     await expect(saveButton(page)).toBeEnabled()
     expect(await shownIds(page)).toEqual(mine)
     expect(await storedOrder(fx.mainId)).toEqual(fx.mainIds)
+  })
+
+  test('a failure message goes with the next move, a conflict stays', async ({ page }) => {
+    await page.route('**/api/reviews/order', (route) => route.fulfill({ status: 500, json: { message: 'x' } }))
+    await dragCard(page, 0, 9)
+    await saveButton(page).click()
+    await expect(boardAlert(page)).toHaveText('x')
+    await dragCard(page, 1, 2)
+    await expect(boardAlert(page)).toHaveCount(0)
+
+    // A conflict waits for the user's choice, however the cards move meanwhile.
+    await page.unroute('**/api/reviews/order')
+    await changeOrderElsewhere(fx.mainId, fx.adminEmail)
+    await saveButton(page).click()
+    await expect(boardAlert(page)).toContainText(ORDER_CHANGED)
+    await dragCard(page, 2, 3)
+    await expect(movedBadge(page)).toBeVisible()
+    await expect(boardAlert(page)).toContainText(ORDER_CHANGED)
+  })
+
+  test('"เปิดแก้ไขรีวิวนี้" opens the review in a new page and keeps the order here', async ({ page, context }) => {
+    await dragCard(page, 0, 9)
+    const mine = moveId(fx.mainIds, 0, 9)
+    await openCardMenu(page, 0)
+    const [opened] = await Promise.all([
+      context.waitForEvent('page'),
+      page.getByRole('menuitem', { name: 'เปิดแก้ไขรีวิวนี้' }).click(),
+    ])
+    await expect(opened).toHaveURL(new RegExp(`/vsq-backoffice/collections/reviews/${mine[0]}$`))
+    await expect(leaveQuestion(page)).toHaveCount(0)
+    await expect(movedBadge(page)).toBeVisible()
+    expect(await shownIds(page)).toEqual(mine)
+    await opened.close()
+  })
+})
+
+test.describe('getting there and leaving', () => {
+  let fx: Awaited<ReturnType<typeof seedReviewOrderFixtures>>
+
+  // Logging in ends on the dashboard.
+  test.beforeEach(async ({ page }) => {
+    fx = await seedReviewOrderFixtures()
+    await loginAs(page, fx.adminEmail, fx.password)
+  })
+
+  test('the nav link sits right after รีวิว and opens the page', async ({ page }) => {
+    const link = navLinkAfterReviews(page)
+    await expect(link).toHaveText('จัดลำดับรีวิว')
+    await expect(link).toHaveAttribute('href', BOARD)
+    // It looks like the menu items around it.
+    const look = (selector: string) =>
+      page.locator(selector).evaluate((el) => {
+        const style = getComputedStyle(el)
+        return { color: style.color, font: style.font, padding: style.padding, background: style.backgroundColor }
+      })
+    expect(await look('#nav-review-order')).toEqual(await look('#nav-books'))
+
+    await waitForHydration(page, '#nav-review-order')
+    await link.click()
+    await expect(page).toHaveURL(new RegExp(`${BOARD}$`))
+    await expect(cards(page)).toHaveCount(40)
+    // Shown as the open page, as Payload shows the open collection.
+    await expect(navLinkAfterReviews(page).locator('.nav__link-indicator')).toHaveCount(1)
+    expect(await page.locator('#nav-review-order').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(91, 173, 255, 0.28)')
+
+    // Payload swaps the element of "รีวิว" as its list opens and closes: the link keeps its place.
+    await page.locator('#nav-reviews').click()
+    await expect(page).toHaveURL(/\/vsq-backoffice\/collections\/reviews(\?.*)?$/)
+    await expect(page.locator('#nav-reviews .nav__link-indicator')).toHaveCount(1)
+    await expect(navLinkAfterReviews(page)).toHaveAttribute('href', BOARD)
+    await expect(navLinkAfterReviews(page).locator('.nav__link-indicator')).toHaveCount(0)
+
+    await navLinkAfterReviews(page).click()
+    await expect(page).toHaveURL(new RegExp(`${BOARD}$`))
+    await expect(cards(page)).toHaveCount(40)
+    await expect(navLinkAfterReviews(page).locator('.nav__link-indicator')).toHaveCount(1)
+    await expect(page.locator('#nav-review-order')).toHaveCount(1)
+  })
+
+  test('the review list has a button to the page', async ({ page }) => {
+    await page.goto('/vsq-backoffice/collections/reviews')
+    const button = page.locator('.list-header').getByRole('link', { name: 'จัดลำดับรีวิว', exact: true })
+    await expect(button).toHaveAttribute('href', BOARD)
+    await waitForHydration(page, '.list-header a[href="/vsq-backoffice/review-order"]')
+    await button.click()
+    await expect(page).toHaveURL(new RegExp(`${BOARD}$`))
+    await expect(cards(page)).toHaveCount(40)
+  })
+
+  test('asks before leaving by a back-office link', async ({ page }) => {
+    await openBoard(page)
+    await dragCard(page, 0, 9)
+    const mine = moveId(fx.mainIds, 0, 9)
+
+    await page.locator('#nav-reviews').click()
+    await expect(leaveQuestion(page)).toBeVisible()
+    await stayButton(page).click()
+    await expect(leaveQuestion(page)).toHaveCount(0)
+    await expect(page).toHaveURL(new RegExp(`${BOARD}$`))
+    await expect(movedBadge(page)).toBeVisible()
+    expect(await shownIds(page)).toEqual(mine)
+
+    // The log-out button in the header is a link too.
+    await page.locator('.logout-button').click()
+    await expect(leaveQuestion(page)).toBeVisible()
+    await stayButton(page).click()
+    await expect(page).toHaveURL(new RegExp(`${BOARD}$`))
+
+    // A flag only changes `?locale=` of this page, but the page would load again and forget the order.
+    await page.locator('.locale-flags__item[data-locale="en"]').click()
+    await expect(leaveQuestion(page)).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`${BOARD}$`))
+    await leaveButton(page).click()
+    await expect(page).toHaveURL(/[?&]locale=en$/)
+    await expect(page.locator('.locale-flags__item[aria-current="true"]')).toHaveAttribute('data-locale', 'en')
+    await expect(movedBadge(page)).toHaveCount(0)
+    expect(await shownIds(page)).toEqual(fx.mainIds)
+  })
+
+  test('asks before switching book with unsaved work', async ({ page }) => {
+    await openBoard(page)
+    await dragCard(page, 0, 9)
+    const pico = page.getByRole('tab', { name: 'picolaser · 3' })
+
+    await pico.click()
+    await expect(leaveQuestion(page)).toBeVisible()
+    await stayButton(page).click()
+    await expect(page.getByRole('tab', { name: 'main · 40' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page).toHaveURL(new RegExp(`${BOARD}$`))
+    await expect(movedBadge(page)).toBeVisible()
+    expect(await shownIds(page)).toEqual(moveId(fx.mainIds, 0, 9))
+
+    await pico.click()
+    await expect(leaveQuestion(page)).toBeVisible()
+    await leaveButton(page).click()
+    await expect(page).toHaveURL(new RegExp(`\\?book=${fx.picoId}$`))
+    await expect(pico).toHaveAttribute('aria-selected', 'true')
+    await expect(cards(page)).toHaveCount(3)
+    await expect(movedBadge(page)).toHaveCount(0)
+  })
+
+  test('leaves without asking when nothing moved', async ({ page }) => {
+    await openBoard(page)
+    await page.locator('#nav-reviews').click()
+    await expect(page).toHaveURL(/\/vsq-backoffice\/collections\/reviews(\?.*)?$/)
+    await expect(leaveQuestion(page)).toHaveCount(0)
+  })
+
+  test('reloading with unsaved work asks the browser', async ({ page }) => {
+    await openBoard(page)
+    const dialogs: string[] = []
+    page.on('dialog', (dialog) => {
+      dialogs.push(dialog.type())
+      void dialog.dismiss()
+    })
+    await dragCard(page, 0, 9)
+    await expect(movedBadge(page)).toBeVisible()
+    // Dismissed, the reload never happens: do not wait for it.
+    void page.reload().catch(() => {})
+    await expect.poll(() => dialogs).toEqual(['beforeunload'])
+    await expect(movedBadge(page)).toBeVisible()
+    expect(await shownIds(page)).toEqual(moveId(fx.mainIds, 0, 9))
   })
 })
 

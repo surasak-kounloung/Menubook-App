@@ -42,6 +42,8 @@ export default buildConfig({
       },
       beforeDashboard: ['/components/admin/SlidePagesOverview#SlidePagesOverview'],
       beforeNavLinks: ['/components/admin/graphics#NavBrand'],
+      // "จัดลำดับรีวิว": drawn from this slot (after all the menu groups) into its place right after "รีวิว".
+      afterNavLinks: ['/components/admin/reviewOrder/ReviewOrderNavLink#ReviewOrderNavLink'],
       logout: { Button: '/components/admin/LogoutButton#NavLogoutButton' },
       views: {
         // All the reviews of one book on one page, to put in order (a book can have more reviews than a list page shows).

@@ -2,7 +2,7 @@
 
 import { Button, DraggableSortable, DraggableSortableItem, toast, useModal, useRouteTransition } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ReviewOrderBody, ReviewOrderResult } from '@/endpoints/reviewOrder'
 import { ADMIN_ROUTE } from '@/lib/adminRoute'
@@ -11,6 +11,7 @@ import { countMoved, moveId } from '@/lib/admin/reviewOrderBoard'
 
 import { MoveSlideModal } from '../slides/SlideCardMenu'
 import { ReviewOrderCard, type ReviewMenuAction } from './ReviewOrderCard'
+import { useLeaveGuard } from './useLeaveGuard'
 
 /** How long a card just moved stays highlighted. */
 const MOVED_MS = 2000
@@ -58,8 +59,7 @@ export function ReviewOrderBoard({ tabs, bookId, cards }: Props): React.JSX.Elem
   const locked = saving || isTransitioning
   const targetIndex = target === null ? -1 : ids.indexOf(target)
 
-  // The one place where the board asks before its unsaved order is left behind (another book); yes for now.
-  const confirmLeave = useCallback(async (): Promise<boolean> => true, [])
+  const { confirmLeave, modal: leaveModal } = useLeaveGuard(dirty)
 
   const reload = () => startRouteTransition(() => router.refresh())
 
@@ -71,6 +71,8 @@ export function ReviewOrderBoard({ tabs, bookId, cards }: Props): React.JSX.Elem
 
   const move = (from: number, to: number, reveal: boolean) => {
     if (from < 0 || to < 0 || from === to) return
+    // A failed save's message is old news once the order changes again; a conflict still waits for the user's choice.
+    if (problem?.kind === 'failed') setProblem(null)
     setMoved({ id: ids[from], reveal })
     setIds(moveId(ids, from, to))
   }
@@ -214,6 +216,7 @@ export function ReviewOrderBoard({ tabs, bookId, cards }: Props): React.JSX.Elem
         onMove={(index) => move(targetIndex, index, true)}
         slug={MOVE_SLUG}
       />
+      {leaveModal}
     </div>
   )
 }

@@ -15,7 +15,7 @@ const TITLE = 'จัดลำดับรีวิว'
  * The review order page (`<ADMIN_ROUTE>/review-order`, registered in payload.config.ts). Payload neither redirects
  * signed-out visitors away from a custom view nor wraps it in the back office's template, so the view does both itself.
  */
-export async function ReviewOrderView({ i18n, initPageResult, params, payload, searchParams, user }: AdminViewServerProps): Promise<React.JSX.Element> {
+export async function ReviewOrderView({ i18n, initPageResult, params, payload, searchParams, user, viewActions }: AdminViewServerProps): Promise<React.JSX.Element> {
   const { locale, permissions, req, visibleEntities } = initPageResult
   if (!req.user) redirect(`${ADMIN_ROUTE}/login?redirect=${encodeURIComponent(`${ADMIN_ROUTE}/review-order`)}`)
 
@@ -34,6 +34,8 @@ export async function ReviewOrderView({ i18n, initPageResult, params, payload, s
       req={req}
       searchParams={searchParams}
       user={user}
+      // The header's buttons (the flags, log out): Payload hands them to this view, which draws the template itself.
+      viewActions={viewActions}
       viewType="reviewOrder"
       // Copies, as Payload's own views pass them: React 19 refuses the read-only originals.
       visibleEntities={{ collections: [...visibleEntities.collections], globals: [...visibleEntities.globals] }}

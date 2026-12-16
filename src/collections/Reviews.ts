@@ -20,6 +20,8 @@ export const Reviews: CollectionConfig = {
     group: 'เนื้อหา',
     defaultColumns: ['cardImage', 'alt', 'categories', 'showIn'],
     preview: (doc, { locale, req }) => previewPath(req.payload, 'reviews', doc, locale),
+    // Under the list's header: the button to the page that orders a whole book's reviews at once.
+    components: { Description: '/components/admin/reviewOrder/ReviewOrderListButton#ReviewOrderListButton' },
   },
   access: staffOnly,
   hooks: { beforeChange: [reviewOnTop], afterChange: [revalidateReviewAfterChange], afterDelete: [revalidatePublicAfterDelete] },
