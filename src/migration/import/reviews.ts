@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 
+import { APPEND_REVIEW } from '@/lib/reviewOrder'
 import { LOCALES, type Locale } from '@/lib/urls'
 import type { ReviewPage } from '@/payload-types'
 import { categoryCode } from '../constants'
@@ -156,6 +157,8 @@ async function importReviewItems({ payload, media, out }: Run, source: Source): 
         alt: item.alt,
         ...(basePopup !== undefined ? { popupImage: basePopup } : {}),
       },
+      // Created in display order: append, do not put each one on top.
+      context: { [APPEND_REVIEW]: true },
       overrideAccess: true,
     })
     for (const locale of others) {

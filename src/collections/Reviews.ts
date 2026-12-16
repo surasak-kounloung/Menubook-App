@@ -2,7 +2,8 @@ import type { CollectionConfig } from 'payload'
 
 import { staffOnly } from '@/access/roles'
 import { LOCALE_OPTIONS } from '@/fields/page'
-import { revalidatePublicAfterChange, revalidatePublicAfterDelete } from '@/hooks/revalidatePublic'
+import { revalidatePublicAfterDelete } from '@/hooks/revalidatePublic'
+import { reviewOnTop, revalidateReviewAfterChange } from '@/hooks/reviewOrder'
 import { previewPath } from '@/lib/previewPath'
 import { LOCALES } from '@/lib/urls'
 
@@ -19,7 +20,7 @@ export const Reviews: CollectionConfig = {
     preview: (doc, { locale, req }) => previewPath(req.payload, 'reviews', doc, locale),
   },
   access: staffOnly,
-  hooks: { afterChange: [revalidatePublicAfterChange], afterDelete: [revalidatePublicAfterDelete] },
+  hooks: { beforeChange: [reviewOnTop], afterChange: [revalidateReviewAfterChange], afterDelete: [revalidatePublicAfterDelete] },
   fields: [
     { name: 'book', type: 'relationship', relationTo: 'books', required: true, index: true, label: 'สมุด' },
     // One list for every language (not localized): which language pages show the review; none hides it everywhere.

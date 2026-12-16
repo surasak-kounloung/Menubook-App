@@ -204,6 +204,8 @@ export async function seedPublicSite(payload: Payload): Promise<SeededSite> {
         ...(opts.popup?.th ? { popupImage: m(opts.popup.th) } : {}),
         alt: `รีวิว ${n}`,
       },
+      // Seeded in display order: append, do not put each one on top.
+      context: { appendReview: true },
       overrideAccess: true,
     })
     if (tags.en || opts.popup?.en) {

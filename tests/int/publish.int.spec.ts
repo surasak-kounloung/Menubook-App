@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import config from '@payload-config'
 import { revalidatePublicAfterChange, revalidatePublicAfterDelete, revalidatePublicAfterGlobalChange, revalidatePublicPages } from '@/hooks/revalidatePublic'
+import { revalidateReviewAfterChange } from '@/hooks/reviewOrder'
 import { previewPath } from '@/lib/previewPath'
 
 import { seedPublicSite, type SeededSite } from '../helpers/publicSite'
@@ -27,7 +28,8 @@ describe('cache revalidation hooks', () => {
     const resolved = await config
     for (const slug of ['books', 'slide-pages', 'review-pages', 'reviews', 'review-categories', 'position-pages', 'form-pages', 'media']) {
       const collection = resolved.collections.find((c) => c.slug === slug)
-      expect(collection?.hooks?.afterChange, slug).toContain(revalidatePublicAfterChange)
+      // reviews use their own hook, which honours SKIP_REVALIDATE
+      expect(collection?.hooks?.afterChange, slug).toContain(slug === 'reviews' ? revalidateReviewAfterChange : revalidatePublicAfterChange)
       expect(collection?.hooks?.afterDelete, slug).toContain(revalidatePublicAfterDelete)
     }
     expect(resolved.globals.find((g) => g.slug === 'site-settings')?.hooks?.afterChange).toContain(revalidatePublicAfterGlobalChange)

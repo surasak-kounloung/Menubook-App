@@ -67,14 +67,6 @@ describe('reviews, review categories and review pages', () => {
     }
   })
 
-  it('returns reviews in the order they were added', async () => {
-    const card = await uploadImage(payload, 'c.jpg', await makeImage({ width: 700, height: 700, format: 'jpeg' }), 'image/jpeg')
-    const ids: Array<number | string> = []
-    for (const alt of ['one', 'two', 'three']) ids.push((await payload.create({ collection: 'reviews', data: { book: main.id, cardImage: card.id, alt } })).id)
-    const found = await payload.find({ collection: 'reviews', sort: '_order' })
-    expect(found.docs.map((d) => d.id)).toEqual(ids)
-  })
-
   it('stores filter groups with ordered categories', async () => {
     const a = await payload.create({ collection: 'review-categories', data: { book: main.id, code: 'filler-chin', label: 'ฟิลเลอร์คาง' } })
     const b = await payload.create({ collection: 'review-categories', data: { book: main.id, code: 'filler-lip', label: 'ฟิลเลอร์ปาก' } })

@@ -187,6 +187,8 @@ describe('applying the corrections to a database', () => {
       collection: 'reviews',
       locale: 'th',
       data: { book: main.id, alt: thai, cardImage: image, categories: codes.map((code) => ids[code]), tags: tags.th.map((text) => ({ text })) },
+      // Seeded in display order: append, do not put each one on top.
+      context: { appendReview: true },
     })
     for (const locale of ['en', 'cn'] as const) {
       await payload.update({ collection: 'reviews', id: doc.id, locale, data: { alt: thai, tags: (tags[locale] ?? []).map((text) => ({ text })) } })
