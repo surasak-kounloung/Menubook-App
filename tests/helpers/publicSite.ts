@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 
+import { APPEND_REVIEW } from '@/lib/reviewOrder'
 import { DEFAULT_UI } from '@/lib/uiDefaults'
 import type { Book, Media } from '@/payload-types'
 
@@ -205,7 +206,7 @@ export async function seedPublicSite(payload: Payload): Promise<SeededSite> {
         alt: `รีวิว ${n}`,
       },
       // Seeded in display order: append, do not put each one on top.
-      context: { appendReview: true },
+      context: { [APPEND_REVIEW]: true },
       overrideAccess: true,
     })
     if (tags.en || opts.popup?.en) {

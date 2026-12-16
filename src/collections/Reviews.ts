@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { staffOnly } from '@/access/roles'
+import { reviewOrderEndpoint } from '@/endpoints/reviewOrder'
 import { LOCALE_OPTIONS } from '@/fields/page'
 import { revalidatePublicAfterDelete } from '@/hooks/revalidatePublic'
 import { reviewOnTop, revalidateReviewAfterChange } from '@/hooks/reviewOrder'
@@ -13,6 +14,7 @@ export const Reviews: CollectionConfig = {
   slug: 'reviews',
   labels: { singular: 'รีวิว', plural: 'รีวิว' },
   orderable: true,
+  endpoints: [reviewOrderEndpoint],
   admin: {
     useAsTitle: 'alt',
     group: 'เนื้อหา',

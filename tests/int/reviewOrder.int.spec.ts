@@ -1,11 +1,14 @@
-﻿import type { Payload } from 'payload'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createLocalReq, type Payload } from 'payload'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Book } from '@/payload-types'
-import { assignOrderKeys, topKeyFor } from '@/lib/reviewOrder'
+import { saveReviewOrder } from '@/endpoints/reviewOrder'
+import { currentBookOrder } from '@/lib/admin/reviewOrderData'
+import { APPEND_REVIEW, assignOrderKeys, topKeyFor } from '@/lib/reviewOrder'
+import { loadPageView } from '@/public/pageView'
 
 import { makeImage, uploadImage } from '../helpers/images'
-import { createBook, getTestPayload, resetDb } from '../helpers/testPayload'
+import { createBook, createUser, getTestPayload, resetDb } from '../helpers/testPayload'
 
 const byId = <T extends { id: number }>(list: T[]): T[] => [...list].sort((a, b) => a.id - b.id)
 
@@ -13,7 +16,6 @@ describe('order keys', () => {
   it('gives the slots of the book to the new order', () => {
     const current = [{ id: 1, order: 'a0' }, { id: 2, order: 'a1' }, { id: 3, order: 'a2' }]
     expect(byId(assignOrderKeys(current, [3, 1, 2], 'z'))).toEqual([{ id: 1, order: 'a1' }, { id: 2, order: 'a2' }, { id: 3, order: 'a0' }])
-    // ids[i] takes the i-th key: review 3 is first, so it gets 'a0'
   })
 
   it('changes only the shifted span when one card moves', () => {
@@ -60,7 +62,7 @@ describe('new reviews', () => {
     payload.create({
       collection: 'reviews',
       data: { book: book.id, cardImage: card },
-      ...(append ? { context: { appendReview: true } } : {}),
+      ...(append ? { context: { [APPEND_REVIEW]: true } } : {}),
     })
   const idsOf = async (book: Book) =>
     (await payload.find({ collection: 'reviews', where: { book: { equals: book.id } }, sort: '_order', pagination: false, depth: 0 })).docs.map((d) => d.id)
@@ -109,5 +111,146 @@ describe('new reviews', () => {
     const r2 = await create(main, true)
     const copy = await payload.duplicate({ collection: 'reviews', id: r2.id })
     expect(await idsOf(main)).toEqual([copy.id, r1.id, r2.id])
+  })
+})
+
+describe('saving a book order', () => {
+  let payload: Payload
+  let main: Book
+  let picolaser: Book
+  let card: number
+
+  const create = async (book: Book) =>
+    (await payload.create({ collection: 'reviews', data: { book: book.id, cardImage: card }, context: { [APPEND_REVIEW]: true } })).id
+  const idsOf = async (book: Book) => (await currentBookOrder(payload, book.id)).map((r) => r.id)
+  const keysOf = async () =>
+    Object.fromEntries((await payload.find({ collection: 'reviews', pagination: false, depth: 0 })).docs.map((d) => [d.id, d._order]))
+  // A fresh request per save: a request keeps its transaction state.
+  const save = async (body: unknown, withUser = true) => {
+    const user = withUser ? await createUser(payload, 'editor') : undefined
+    return saveReviewOrder(await createLocalReq({ user }, payload), body)
+  }
+  const seedMain = async (count: number) => {
+    const ids: number[] = []
+    for (let i = 0; i < count; i++) ids.push(await create(main))
+    return ids
+  }
+
+  beforeAll(async () => {
+    payload = await getTestPayload()
+  })
+
+  beforeEach(async () => {
+    await resetDb(payload)
+    main = await createBook(payload, 'main', { isRoot: true })
+    picolaser = await createBook(payload, 'picolaser')
+    card = (await uploadImage(payload, 'c.jpg', await makeImage({ width: 700, height: 700, format: 'jpeg' }), 'image/jpeg')).id
+  })
+
+  it('saves the new order of a book and the public page follows it', async () => {
+    await payload.create({ collection: 'review-pages', locale: 'th', data: { book: main.id, slug: 'reviews', locales: ['th', 'en', 'cn'], heading: 'รีวิว' } })
+    const ids = await seedMain(4)
+    const reversed = [...ids].reverse()
+
+    expect(await save({ book: main.id, ids: reversed, loaded: ids })).toEqual({ status: 200, ids: reversed })
+    expect(await idsOf(main)).toEqual(reversed)
+
+    for (const path of [['reviews'], ['en', 'reviews'], ['cn', 'reviews']]) {
+      const view = await loadPageView(payload, path)
+      if (view?.type !== 'reviews') throw new Error(`no reviews page at ${path.join('/')}`)
+      expect(view.reviews.map((r) => Number(r.id))).toEqual(reversed)
+    }
+  })
+
+  it("keeps another book's keys when its reviews sit between this book's", async () => {
+    const m1 = await create(main)
+    await create(picolaser)
+    const m2 = await create(main)
+    await create(picolaser)
+    const before = await keysOf()
+
+    expect(await save({ book: main.id, ids: [m2, m1], loaded: [m1, m2] })).toMatchObject({ status: 200 })
+
+    const after = await keysOf()
+    for (const review of (await payload.find({ collection: 'reviews', where: { book: { equals: picolaser.id } }, depth: 0 })).docs) {
+      expect(after[review.id]).toBe(before[review.id])
+    }
+    expect(await idsOf(main)).toEqual([m2, m1])
+  })
+
+  it("refuses an id set that is not the book's, even when forced", async () => {
+    const [a, b, c] = await seedMain(3)
+    const other = await create(picolaser)
+    const before = await keysOf()
+    const bodies = [
+      { book: main.id, ids: [a, b], loaded: [a, b, c] },
+      { book: main.id, ids: [a, b, c, other], loaded: [a, b, c] },
+      { book: main.id, ids: [a, a, b], loaded: [a, b, c] },
+      { book: main.id, ids: [a, b, 999999], loaded: [a, b, c] },
+    ]
+    for (const body of bodies) {
+      expect(await save({ ...body, force: true })).toMatchObject({ status: 409, code: 'set-changed' })
+    }
+    expect(await keysOf()).toEqual(before)
+  })
+
+  it('refuses an order changed since loading, then saves when forced', async () => {
+    const ids = await seedMain(3)
+    const [a, b, c] = ids
+    expect(await save({ book: main.id, ids: [c, b, a], loaded: ids })).toMatchObject({ status: 200 })
+    const before = await keysOf()
+
+    const mine = { book: main.id, ids: [b, a, c], loaded: ids }
+    expect(await save(mine)).toMatchObject({ status: 409, code: 'order-changed' })
+    expect(await keysOf()).toEqual(before)
+
+    expect(await save({ ...mine, force: true })).toEqual({ status: 200, ids: [b, a, c] })
+    expect(await idsOf(main)).toEqual([b, a, c])
+  })
+
+  it('saves a book whose keys repeat', async () => {
+    const [a, b, c] = await seedMain(3)
+    const p = await create(picolaser)
+    await payload.update({ collection: 'reviews', id: a, data: { _order: 'a0' } })
+    await payload.update({ collection: 'reviews', id: b, data: { _order: 'a0' } })
+    const pico = (await keysOf())[p]
+
+    const loaded = await idsOf(main)
+    const wanted = [c, b, a]
+    expect(await save({ book: main.id, ids: wanted, loaded })).toEqual({ status: 200, ids: wanted })
+
+    const order = await currentBookOrder(payload, main.id)
+    expect(order.map((r) => r.id)).toEqual(wanted)
+    expect(new Set(order.map((r) => r.order)).size).toBe(3)
+    expect((await keysOf())[p]).toBe(pico)
+  })
+
+  it('refuses a request without a user', async () => {
+    const ids = await seedMain(2)
+    expect(await save({ book: main.id, ids: [...ids].reverse(), loaded: ids }, false)).toMatchObject({ status: 403, message: 'ต้องเข้าสู่ระบบ' })
+  })
+
+  it('refuses a malformed body', async () => {
+    for (const body of [null, { book: 'x' }, { book: 1, ids: [1.5], loaded: [] }]) {
+      expect(await save(body)).toMatchObject({ status: 400, message: 'ข้อมูลไม่ถูกต้อง' })
+    }
+  })
+
+  it('writes nothing when one write fails', async () => {
+    const ids = await seedMain(4)
+    const before = await keysOf()
+    const update = payload.update.bind(payload)
+    let calls = 0
+    const spy = vi.spyOn(payload, 'update').mockImplementation(((args: Parameters<typeof update>[0]) => {
+      calls += 1
+      return calls === 2 ? Promise.reject(new Error('boom')) : update(args)
+    }) as typeof payload.update)
+    try {
+      await expect(save({ book: main.id, ids: [...ids].reverse(), loaded: ids })).rejects.toThrow('boom')
+    } finally {
+      spy.mockRestore()
+    }
+    expect(calls).toBeGreaterThanOrEqual(2)
+    expect(await keysOf()).toEqual(before)
   })
 })

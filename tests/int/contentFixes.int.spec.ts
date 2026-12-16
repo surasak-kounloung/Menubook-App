@@ -3,6 +3,7 @@ import type { Payload } from 'payload'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { hashedFilename } from '@/lib/hashedFilename'
+import { APPEND_REVIEW } from '@/lib/reviewOrder'
 import { WP_UPLOADS_PREFIX } from '@/migration/assets'
 import { categoryCode, ROOT_BOOK_SLUG } from '@/migration/constants'
 import { applyContentFixes, formatFixSummary, originalFilename } from '@/migration/fixes/applyFixes'
@@ -188,7 +189,7 @@ describe('applying the corrections to a database', () => {
       locale: 'th',
       data: { book: main.id, alt: thai, cardImage: image, categories: codes.map((code) => ids[code]), tags: tags.th.map((text) => ({ text })) },
       // Seeded in display order: append, do not put each one on top.
-      context: { appendReview: true },
+      context: { [APPEND_REVIEW]: true },
     })
     for (const locale of ['en', 'cn'] as const) {
       await payload.update({ collection: 'reviews', id: doc.id, locale, data: { alt: thai, tags: (tags[locale] ?? []).map((text) => ({ text })) } })
