@@ -9,6 +9,7 @@ import sharp from 'sharp'
 
 import { ADMIN_ROUTE } from './lib/adminRoute'
 import { isDevDatabase } from './lib/database'
+import { withListRelationshipCells } from './lib/admin/listRelationshipCells'
 import { FAVICON_URL } from './lib/favicon'
 import { dateFolderStorage } from './lib/mediaStorage'
 import { allowedOrigins } from './lib/origins'
@@ -62,7 +63,8 @@ export default buildConfig({
       icons: [{ rel: 'icon', type: 'image/x-icon', url: FAVICON_URL }],
     },
   },
-  collections: [Books, SlidePages, ReviewPages, Reviews, ReviewCategories, PositionPages, FormPages, Media, Users],
+  // Every relationship and upload column gets a list cell that always loads what it shows (see the helper).
+  collections: withListRelationshipCells([Books, SlidePages, ReviewPages, Reviews, ReviewCategories, PositionPages, FormPages, Media, Users]),
   globals: [SiteSettings],
   endpoints: [revalidatePublicEndpoint],
   localization: {

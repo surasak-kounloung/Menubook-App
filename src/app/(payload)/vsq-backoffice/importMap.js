@@ -1,3 +1,4 @@
+import { ListRelationshipCell as ListRelationshipCell_3aecd68496ebc6bc8889b8ccd3abcaf0 } from '../../../components/admin/ListRelationshipCell'
 import { SlideCardsField as SlideCardsField_d13962e256d228dcfc194f6169981f10 } from '../../../components/admin/slides/SlideCardsField'
 import { SlideRowLabel as SlideRowLabel_a756b2038bcf0f8f52a518db15ec64c7 } from '../../../components/admin/SlideRowLabel'
 import { ShowInCell as ShowInCell_5938266838296be4e219275b43ce0e36 } from '../../../components/admin/ShowInCell'
@@ -16,6 +17,7 @@ import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } f
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "/components/admin/ListRelationshipCell#ListRelationshipCell": ListRelationshipCell_3aecd68496ebc6bc8889b8ccd3abcaf0,
   "/components/admin/slides/SlideCardsField#SlideCardsField": SlideCardsField_d13962e256d228dcfc194f6169981f10,
   "/components/admin/SlideRowLabel#SlideRowLabel": SlideRowLabel_a756b2038bcf0f8f52a518db15ec64c7,
   "/components/admin/ShowInCell#ShowInCell": ShowInCell_5938266838296be4e219275b43ce0e36,
